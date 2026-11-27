@@ -158,7 +158,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const revealCaptionEl = document.getElementById("reveal-caption");
   const revealCreditEl = document.getElementById("reveal-credit");
   const revealFeaturesEl = document.getElementById("reveal-features");
-  const revealCountdownEl = document.getElementById("reveal-countdown");
+  const confettiEl = document.getElementById("confetti");
+  const podiumEl = document.getElementById("podium");
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  let confettiTimer = null;
   const toastEl = document.getElementById("toast");
   const gameStatusEl = document.getElementById("game-status");
   const botDifficultySelect = document.getElementById("bot-difficulty-select");
@@ -408,7 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   socket.on("game_over", (snapshot) => {
     renderSnapshot(snapshot);
-    announce(document.getElementById("winner-line").textContent);
+    announce(document.getElementById("gameover-title").textContent);
     SetAudio.gameOver();
   });
 
@@ -426,6 +429,7 @@ document.addEventListener("DOMContentLoaded", () => {
         duration_ms: data.duration_ms,
         selection: [],
       };
+      renderPlayers(latestSnapshot.players, latestSnapshot.buzz);
     }
     startBuzzUI(data);
     announce(
@@ -437,7 +441,10 @@ document.addEventListener("DOMContentLoaded", () => {
     SetAudio.buzzIn();
   });
   socket.on("buzz_ended", () => {
-    if (latestSnapshot) latestSnapshot.buzz = null;
+    if (latestSnapshot) {
+      latestSnapshot.buzz = null;
+      renderPlayers(latestSnapshot.players, null);
+    }
     if (!rejectedSelectionPending) clearSelectionState();
     stopBuzzUI();
   });
@@ -679,7 +686,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (snapshot.phase === "finished") {
       revealEndsAt = 0;
       hideReveal();
-      renderGameOver(snapshot);
+      renderGameOver(snapshot, previousPhase !== "finished");
       showView("gameover");
     }
   }
@@ -697,7 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ? document.activeElement.dataset.playerId
       : null;
     list.replaceChildren();
-    snapshot.players.forEach((p) => {
+    snapshot.players.forEach((p, index) => {
       const li = document.createElement("li");
       // The list is rebuilt from scratch on every render, so gate the
       // entrance animation on a persisted seen-IDs set -- otherwise every
@@ -716,7 +723,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!p.connected) actions.appendChild(buildTag("OFFLINE", "tag-offline"));
       const remove = buildRemoveButton(p, "link-btn");
       if (remove) actions.appendChild(remove);
-      li.append(title, actions);
+      li.append(buildAvatar(p, index), title, actions);
       list.appendChild(li);
     });
     snapshot.players.forEach((p) => seenWaitingPlayerIds.add(p.player_id));
@@ -754,27 +761,25 @@ document.addEventListener("DOMContentLoaded", () => {
       ? document.activeElement.dataset.playerId
       : null;
     playersEl.replaceChildren();
-    players.forEach((p) => {
+    players.forEach((p, index) => {
       const tile = document.createElement("div");
       tile.className = "player-tile";
       tile.setAttribute("role", "listitem");
       tile.dataset.playerId = p.player_id;
       if (p.spectator) tile.classList.add("spectator");
+      if (p.player_id === myPlayerId) tile.classList.add("is-me");
       if (buzz && buzz.player_id === p.player_id)
         tile.classList.add("active-buzzer");
       if (noSetVoters.has(p.player_id)) tile.classList.add("voted-no-set");
       const name = document.createElement("span");
       name.className = "name";
-      name.textContent = `${p.name}${p.player_id === myPlayerId ? " (you)" : ""}${p.spectator ? " · watching" : ""}`;
-      appendBotTags(name, p);
-      if (noSetVoters.has(p.player_id))
-        name.appendChild(buildTag("NO SET", "tag-vote"));
+      name.textContent = p.name;
       const score = document.createElement("span");
       score.className = "score";
       score.textContent = p.score;
       const cooldown = document.createElement("span");
       cooldown.className = "cooldown";
-      tile.append(name, score, cooldown);
+      tile.append(buildAvatar(p, index), name, score, cooldown);
       const remove = buildRemoveButton(p, "icon-text-btn");
       if (remove) tile.appendChild(remove);
       if (
@@ -792,6 +797,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       lastScores[p.player_id] = p.score;
       const states = [];
+      if (p.player_id === myPlayerId) states.push("you");
       if (p.is_bot)
         states.push(`${botDifficultyLabel(p.bot_difficulty) || "computer"} bot`);
       if (p.spectator) states.push("watching");
@@ -826,28 +832,95 @@ document.addEventListener("DOMContentLoaded", () => {
     ensureTicking();
   }
 
-  function renderGameOver(snapshot) {
-    const winners = snapshot.winner_ids.map((id) => nameForIn(snapshot, id));
-    document.getElementById("winner-line").textContent =
-      winners.length > 1
-        ? `It's a tie: ${winners.join(" & ")}!`
-        : `${winners[0]} wins!`;
+  function ordinal(n) {
+    const s = ["th", "st", "nd", "rd"];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
 
-    const sorted = [...snapshot.players].sort((a, b) => b.score - a.score);
+  function renderGameOver(snapshot, animate = false) {
+    const hueIndex = new Map(snapshot.players.map((p, i) => [p.player_id, i]));
+    const ranked = snapshot.players
+      .filter((p) => !p.spectator)
+      .sort((a, b) => b.score - a.score);
+    const rankOf = (p) => 1 + ranked.filter((o) => o.score > p.score).length;
+    const pointsLabel = (p) =>
+      `${p.score} point${Math.abs(p.score) === 1 ? "" : "s"}`;
+
+    const winners = snapshot.winner_ids;
+    let title = "It's a tie!";
+    if (winners.length === 0) title = "Match over";
+    else if (winners.length === 1)
+      title =
+        winners[0] === myPlayerId
+          ? "You win!"
+          : `${nameForIn(snapshot, winners[0])} wins!`;
+    document.getElementById("gameover-title").textContent = title;
+
+    podiumEl.replaceChildren();
+    ranked.slice(0, 3).forEach((p) => {
+      const rank = rankOf(p);
+      const li = document.createElement("li");
+      li.className = `podium-place rank-${Math.min(rank, 3)}`;
+      if (p.player_id === myPlayerId) li.classList.add("is-me");
+      li.setAttribute(
+        "aria-label",
+        `${ordinal(rank)} place, ${p.name}, ${pointsLabel(p)}`,
+      );
+      const person = document.createElement("span");
+      person.className = "podium-person";
+      if (rank === 1) {
+        const crown = document.createElementNS(SVG_NS, "svg");
+        crown.setAttribute("class", "podium-crown");
+        crown.setAttribute("viewBox", "0 0 24 16");
+        crown.setAttribute("aria-hidden", "true");
+        const crownPath = document.createElementNS(SVG_NS, "path");
+        crownPath.setAttribute("d", "M2 14 4 4l5 5 3-7 3 7 5-5 2 10Z");
+        crown.appendChild(crownPath);
+        person.appendChild(crown);
+      }
+      const name = document.createElement("span");
+      name.className = "podium-name";
+      name.textContent = p.name;
+      const score = document.createElement("span");
+      score.className = "podium-score";
+      score.textContent = p.score;
+      person.append(
+        buildAvatar(p, hueIndex.get(p.player_id), "avatar-lg"),
+        name,
+        score,
+      );
+      const step = document.createElement("span");
+      step.className = "podium-step";
+      step.setAttribute("aria-hidden", "true");
+      step.textContent = rank;
+      li.append(person, step);
+      podiumEl.appendChild(li);
+    });
+    podiumEl.classList.toggle("podium-animate", animate && !REDUCED_MOTION);
+
+    const rest = ranked.slice(3);
     const list = document.getElementById("standings-list");
     list.replaceChildren();
-    sorted.forEach((p) => {
+    list.hidden = rest.length === 0;
+    rest.forEach((p) => {
+      const rank = rankOf(p);
       const li = document.createElement("li");
-      if (snapshot.winner_ids.includes(p.player_id))
-        li.classList.add("is-winner");
-      const title = document.createElement("span");
-      title.className = "row-title";
-      title.textContent = p.name;
-      appendBotTags(title, p);
+      if (p.player_id === myPlayerId) li.classList.add("is-me");
+      li.setAttribute(
+        "aria-label",
+        `${ordinal(rank)} place, ${p.name}, ${pointsLabel(p)}`,
+      );
+      const place = document.createElement("span");
+      place.className = "standing-rank";
+      place.textContent = rank;
+      const nameEl = document.createElement("span");
+      nameEl.className = "row-title";
+      nameEl.textContent = p.name;
       const meta = document.createElement("span");
       meta.className = "row-meta";
-      meta.textContent = `${p.score} ${snapshot.winner_ids.includes(p.player_id) ? "· WINNER" : ""}`;
-      li.append(title, meta);
+      meta.textContent = p.score;
+      li.append(place, buildAvatar(p, hueIndex.get(p.player_id)), nameEl, meta);
       list.appendChild(li);
     });
 
@@ -856,11 +929,44 @@ document.addEventListener("DOMContentLoaded", () => {
     playAgainBtn.hidden = !isHost();
     playAgainBtn.disabled = !connectionReady;
     playAgainHint.hidden = isHost();
+    if (animate) launchConfetti();
+  }
+
+  function launchConfetti() {
+    if (REDUCED_MOTION) return;
+    clearTimeout(confettiTimer);
+    confettiEl.replaceChildren();
+    const colors = [
+      "var(--card-red)",
+      "var(--card-green)",
+      "var(--card-purple)",
+      "var(--accent)",
+    ];
+    for (let i = 0; i < 36; i++) {
+      const piece = document.createElement("i");
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.setProperty("--c", colors[i % colors.length]);
+      piece.style.setProperty("--drift", `${(Math.random() - 0.5) * 160}px`);
+      piece.style.setProperty("--spin", `${360 + Math.random() * 540}deg`);
+      piece.style.setProperty("--dur", `${1.8 + Math.random() * 1.2}s`);
+      piece.style.setProperty("--delay", `${Math.random() * 0.4}s`);
+      confettiEl.appendChild(piece);
+    }
+    confettiTimer = setTimeout(() => confettiEl.replaceChildren(), 3600);
   }
 
   function nameForIn(snapshot, id) {
     const p = snapshot.players.find((x) => x.player_id === id);
     return p ? p.name : "Someone";
+  }
+
+  function buildAvatar(player, index, extraClass) {
+    const avatar = document.createElement("span");
+    avatar.className = `avatar${extraClass ? ` ${extraClass}` : ""}`;
+    avatar.dataset.hue = String(index % 8);
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = Array.from(player.name.trim())[0]?.toUpperCase() || "?";
+    return avatar;
   }
 
   function buildTag(text, extraClass) {
@@ -945,6 +1051,7 @@ document.addEventListener("DOMContentLoaded", () => {
       revealing,
       lockedOut,
       buzzActive,
+      myBuzz: buzzActive && latestSnapshot.buzz.player_id === myPlayerId,
       spectator,
     };
   }
@@ -956,6 +1063,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (noSetBtn.disabled !== state.voteDisabled)
       noSetBtn.disabled = state.voteDisabled;
     buzzBtn.classList.toggle("cooldown", state.lockedOut && !state.revealing);
+    buzzBtn.classList.toggle("choosing", state.myBuzz && !state.revealing);
     noSetBtn.classList.toggle("voted", state.iVoted);
     setAttributeIfChanged(noSetBtn, "aria-pressed", String(state.iVoted));
     setTextIfChanged(buzzLabelEl, state.label);
@@ -1080,18 +1188,6 @@ document.addEventListener("DOMContentLoaded", () => {
     lastWholeSecond = wholeSecond;
   }
 
-  function updateRevealCountdownText(now) {
-    if (!revealEndsAt) {
-      setTextIfChanged(revealCountdownEl, "");
-      return;
-    }
-    const left = Math.max(0, revealEndsAt - now);
-    setTextIfChanged(
-      revealCountdownEl,
-      left > 0 ? `Back in ${Math.ceil(left / 1000)}s` : "",
-    );
-  }
-
   function anyTimersActive(now) {
     if (latestSnapshot?.buzz && buzzDeadline > now) return true;
     if (revealEndsAt && revealEndsAt > now) return true;
@@ -1099,7 +1195,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // A single ticking loop drives every countdown display (the buzz bar,
-  // the button labels, each tile's cooldown text, the reveal countdown) so
+  // the button labels, each tile's cooldown text) so
   // there's one clock instead of several timers racing to write the same
   // elements. Under reduced motion the numeric countdowns still need to
   // update -- just coarsely (250ms), since there's no bar sweep to
@@ -1118,7 +1214,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (latestSnapshot && latestSnapshot.buzz) updateBuzzTimer(now);
       updateControlsEnabled(now);
       updateLockoutTiles(now);
-      updateRevealCountdownText(now);
       if (anyTimersActive(now)) {
         tickHandle = REDUCED_MOTION
           ? setTimeout(run, 250)
@@ -1531,7 +1626,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function hideReveal() {
     revealCaptionEl.hidden = true;
     if (buzzCaptionEl.hidden) stageCaptionEl.classList.remove("is-active");
-    revealCountdownEl.textContent = "";
     boardEl.classList.remove("revealing");
     boardEl
       .querySelectorAll(".card.card-found")

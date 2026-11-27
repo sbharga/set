@@ -87,9 +87,24 @@ function saveCardPalette(palette) {
   }
 }
 
+const COLOR_MARKS_KEY = "set_color_marks";
+
+function readColorMarks() {
+  try {
+    return localStorage.getItem(COLOR_MARKS_KEY) === "1";
+  } catch (_error) {
+    return false;
+  }
+}
+
+function applyColorMarks(show) {
+  document.documentElement.classList.toggle("show-color-marks", show);
+}
+
 // Apply saved preferences as soon as this shared script loads, before the
 // board or how-to-play examples create any card SVGs.
 applyCardPalette(activeCardPalette);
+applyColorMarks(readColorMarks());
 
 const SYMBOL_Y_POSITIONS = {
   1: [80],
@@ -156,7 +171,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.getElementById("card-palette-toggle");
   const popover = document.getElementById("card-palette-popover");
   const reset = document.getElementById("card-palette-reset");
-  if (!toggle || !popover || !reset) return;
+  const colorMarks = document.getElementById("card-color-marks");
+  if (!toggle || !popover || !reset || !colorMarks) return;
 
   const inputs = [...popover.querySelectorAll("input[data-card-color]")];
 
@@ -174,6 +190,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   syncInputs();
+  colorMarks.checked = readColorMarks();
   toggle.addEventListener("click", () => setOpen(popover.hidden));
 
   inputs.forEach((input) => {
@@ -198,6 +215,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  colorMarks.addEventListener("change", () => {
+    applyColorMarks(colorMarks.checked);
+    try {
+      if (colorMarks.checked) localStorage.setItem(COLOR_MARKS_KEY, "1");
+      else localStorage.removeItem(COLOR_MARKS_KEY);
+    } catch (_error) {
+      // The marks still toggle for the current page.
+    }
+  });
+
   reset.addEventListener("click", () => {
     activeCardPalette = { ...DEFAULT_CARD_PALETTE };
     applyCardPalette(activeCardPalette);
@@ -217,6 +244,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("set:close-card-palette", () => setOpen(false));
 
   window.addEventListener("storage", (event) => {
+    if (event.key === COLOR_MARKS_KEY) {
+      const show = event.newValue === "1";
+      applyColorMarks(show);
+      colorMarks.checked = show;
+      return;
+    }
     if (event.key !== CARD_PALETTE_KEY) return;
     let palette = null;
     try {

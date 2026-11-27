@@ -82,7 +82,7 @@
         </select>
         <span
           id="bot-setting-status"
-          class="bot-setting-status"
+          class="bot-setting-status visually-hidden"
           role="status"
           aria-live="polite"
           aria-atomic="true"
@@ -120,7 +120,6 @@
           <span id="reveal-caption" class="reveal-caption" hidden>
             <strong class="reveal-credit" id="reveal-credit"></strong>
             <span id="reveal-features" class="reveal-features"></span>
-            <span id="reveal-countdown" class="reveal-countdown"></span>
           </span>
         </div>
 
@@ -163,10 +162,10 @@
     </section>
 
     <section id="gameover-view" class="gameover-view view" hidden>
-      <h1 id="gameover-title" class="game-title" tabindex="-1">Great game</h1>
-      <p id="winner-line" class="winner-line"></p>
-      <h2 class="section-label">Final scores</h2>
-      <ol id="standings-list" class="row-list standings-list"></ol>
+      <div id="confetti" class="confetti" aria-hidden="true"></div>
+      <h1 id="gameover-title" class="gameover-title" tabindex="-1">Match over</h1>
+      <ol id="podium" class="podium" aria-label="Final standings"></ol>
+      <ol id="standings-list" class="row-list standings-list" hidden></ol>
       <div class="gameover-actions">
         <button
           id="play-again-btn"
