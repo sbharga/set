@@ -12,106 +12,107 @@
       hidden
   >
     <span class="deck-icon" aria-hidden="true"></span>
-    <span><strong id="deck-count">0</strong> cards left in deck</span>
+    <span><strong id="deck-count">0</strong><span class="max-sm:sr-only"> cards left in deck</span></span>
   </div>
-  <label id="visibility-control" class="visibility-switch" hidden>
-    <input id="public-toggle" type="checkbox" />
+  <label id="visibility-control" class="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm font-semibold text-ink-soft" hidden>
+    <input id="public-toggle" type="checkbox" class="peer sr-only" />
+    <span aria-hidden="true" class="relative h-5 w-9 shrink-0 rounded-pill bg-line transition-colors peer-checked:bg-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-pill after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4"></span>
     <span>Public</span>
   </label>
 {% endblock %}
 
 {% block content %}
   <div id="room-root" class="room" data-room-code="{{ room_code }}">
-    <section id="connecting-view" class="center-panel view" aria-live="polite">
+    <section id="connecting-view" class="view mx-auto flex max-w-[540px] flex-col items-center justify-center gap-3 text-center text-ink-soft" aria-live="polite">
       <span class="loading-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <h1 id="connecting-title" class="status-title" tabindex="-1">Joining the game…</h1>
       <p>Getting your seat ready.</p>
     </section>
 
-    <div id="human-check" class="human-check" hidden></div>
+    <div id="human-check" class="my-3 flex justify-center" hidden></div>
 
-    <section id="waiting-view" class="waiting-view view" hidden>
-      <div class="waiting-heading">
-        <div>
-          <h1 class="game-title" id="waiting-title" tabindex="-1">Waiting room</h1>
-          <p class="subtitle">
+    <section id="waiting-view" class="view flex flex-col justify-center-safe" hidden>
+      <div class="mx-auto w-full max-w-[560px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8">
+        <header class="text-center">
+          <h1 class="text-xl font-bold tracking-tight sm:text-2xl" id="waiting-title" tabindex="-1">Waiting room</h1>
+          <p class="mt-1 text-ink-soft phone-tiny:hidden">
             Invite your crew, then start when everyone is here.
           </p>
-        </div>
-      </div>
+        </header>
 
-      <div class="invite-block">
-        <span class="field-label">Share this game</span>
-        <span class="visually-hidden">Invite code:</span>
-        <strong class="invite-code" id="invite-code"></strong>
-        <button
-          id="copy-link-btn"
-          class="btn btn-secondary invite-copy-btn"
-          type="button"
-        >
-          Copy game invite
-        </button>
-        <div id="manual-copy" class="manual-copy" hidden>
-          <input
-            id="invite-link-input"
-            class="text-input"
-            type="text"
-            readonly
-            aria-label="Invite link"
-          />
-          <span class="muted"
-            >The link is selected. Choose Copy, or press Ctrl+C / ⌘C.</span
+        <div class="mt-5 flex flex-col items-center gap-3 rounded-md border border-line bg-paper px-4 py-5 text-center max-sm:py-4 landscape-short:flex-row landscape-short:flex-wrap landscape-short:justify-center landscape-short:py-3">
+          <span class="text-xs font-bold tracking-wider text-ink-soft uppercase phone-tiny:hidden landscape-short:hidden">Share this game</span>
+          <span class="visually-hidden">Invite code:</span>
+          <strong class="font-mono text-[clamp(24px,5vw,34px)] font-bold tracking-[0.12em] text-accent" id="invite-code"></strong>
+          <button
+            id="copy-link-btn"
+            class="btn btn-secondary min-w-52"
+            type="button"
           >
+            Copy game invite
+          </button>
+          <div id="manual-copy" class="w-full" hidden>
+            <input
+              id="invite-link-input"
+              class="text-input text-center text-sm"
+              type="text"
+              readonly
+              aria-label="Invite link"
+            />
+            <span class="mt-2 block text-sm text-ink-soft"
+              >The link is selected. Choose Copy, or press Ctrl+C / ⌘C.</span
+            >
+          </div>
         </div>
-      </div>
 
-      <p id="public-note" class="notice" hidden>
-        This game is public: anyone can find and join it from the home page.
-      </p>
+        <p id="public-note" class="mt-4 rounded-r-sm border-l-3 border-accent bg-accent-soft px-4 py-3 text-left text-sm text-ink-soft" hidden>
+          This game is public: anyone can find and join it from the home page.
+        </p>
 
-      <div class="section-heading-row">
-        <h2 class="section-label">Who’s playing</h2>
-        <span id="player-count" class="count-pill">0 of 8</span>
-      </div>
-      <ul id="waiting-player-list" class="row-list"></ul>
+        <div class="mt-6 mb-1 flex items-center justify-between gap-3">
+          <h2 class="text-xs font-bold tracking-wider text-ink-soft uppercase">Who’s playing</h2>
+          <span id="player-count" class="text-xs font-bold text-ink-soft">0 of 8</span>
+        </div>
+        <ul id="waiting-player-list" class="row-list max-h-[min(320px,30dvh)] overflow-y-auto overscroll-contain max-sm:max-h-[24dvh] phone-tiny:max-h-[18dvh] landscape-short:max-h-[22dvh]"></ul>
 
-      <div class="bot-row">
-        <label class="bot-config-label" for="bot-difficulty-select">
-          Computer player
-        </label>
-        <select
-          id="bot-difficulty-select"
-          class="bot-difficulty-select"
-          aria-describedby="bot-setting-status"
-          disabled
+        <div class="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+          <label class="text-sm font-semibold" for="bot-difficulty-select">
+            Computer player
+          </label>
+          <select
+            id="bot-difficulty-select"
+            class="bot-difficulty-select"
+            aria-describedby="bot-setting-status"
+            disabled
+          >
+            <option value="none">No bot</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+          <span
+            id="bot-setting-status"
+            class="bot-setting-status visually-hidden"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >No bot is playing.</span>
+        </div>
+
+        <p id="spectator-note" class="mt-4 rounded-r-sm border-l-3 border-accent bg-accent-soft px-4 py-3 text-left text-sm text-ink-soft" hidden>
+          This match has started, so you’re watching for now. You’ll get a seat
+          next match.
+        </p>
+        <p id="start-hint" class="mt-4 text-center text-sm text-ink-soft" aria-live="polite"></p>
+        <button
+          id="start-game-btn"
+          class="btn btn-primary mt-3 w-full"
+          type="button"
+          hidden
         >
-          <option value="none">No bot</option>
-          <option value="easy">Easy</option>
-          <option value="medium">Medium</option>
-          <option value="hard">Hard</option>
-        </select>
-        <span
-          id="bot-setting-status"
-          class="bot-setting-status visually-hidden"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >No bot is playing.</span>
+          Start the match
+        </button>
       </div>
-
-      <p id="spectator-note" class="notice" hidden>
-        This match has started, so you’re watching for now. You’ll get a seat
-        next match.
-      </p>
-      <p id="start-hint" class="muted" aria-live="polite"></p>
-      <button
-        id="start-game-btn"
-        class="btn btn-primary btn-wide"
-        type="button"
-        hidden
-      >
-        Start the match
-      </button>
     </section>
 
     <section id="game-view" class="game-view view" aria-labelledby="game-title" hidden>

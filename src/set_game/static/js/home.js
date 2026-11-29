@@ -168,7 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
       metaEl.textContent = meta;
       text.append(titleEl, metaEl);
       const link = document.createElement("a");
-      link.className = "btn btn-secondary";
+      link.className = "btn btn-secondary btn-sm";
       link.href = `/room/${game.room_code}`;
       link.textContent = label;
       link.setAttribute("aria-label", `${label} public game: ${title}, ${meta}`);

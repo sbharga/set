@@ -46,6 +46,14 @@ The health check is `GET /healthz`.
 
 The production command uses one threaded Gunicorn worker so all Socket.IO connections see the same in-memory rooms. Do not scale this service beyond one instance or Gunicorn worker without moving room state and Socket.IO coordination to shared infrastructure such as Redis. Games and invite links are intentionally ephemeral: deploys, restarts, and idle-room cleanup remove them.
 
+## Building CSS
+
+The stylesheet is built with Tailwind CSS v4 (standalone CLI via the `pytailwindcss` dev dependency). `src/set_game/styles/app.css` is the source; `src/set_game/static/css/style.css` is generated and committed. Never edit the generated file. Rebuild after changing templates, class strings in JS, or `app.css`:
+
+```bash
+TAILWINDCSS_VERSION=v4.3.5 uv run tailwindcss -i src/set_game/styles/app.css -o src/set_game/static/css/style.css --minify
+```
+
 ## Quality checks
 
 ```bash

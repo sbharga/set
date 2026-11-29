@@ -17,21 +17,34 @@
 {% endblock %}
 
 {% block content %}
-  <div class="home" itemscope itemtype="https://schema.org/VideoGame">
+  <div
+    class="mx-auto grid w-full max-w-[1080px] items-center gap-8 self-center sm:grid-cols-2 md:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)] md:gap-[clamp(40px,8vw,100px)]"
+    itemscope
+    itemtype="https://schema.org/VideoGame"
+  >
     <meta itemprop="name" content="SET Multiplayer" />
     <meta itemprop="gamePlatform" content="Web browser" />
     <meta itemprop="playMode" content="MultiPlayer" />
     <meta itemprop="applicationCategory" content="Game" />
-    <section class="home-hero" aria-labelledby="home-title">
-      <div class="hero-cards" aria-hidden="true">
+    <section
+      class="max-w-[590px] max-sm:mx-auto max-sm:text-center phone-tiny:hidden"
+      aria-labelledby="home-title"
+    >
+      <div class="hero-cards max-sm:hidden landscape-short:hidden" aria-hidden="true">
         <span class="hero-card hero-card-one"><i></i></span>
         <span class="hero-card hero-card-two"><i></i><i></i></span>
         <span class="hero-card hero-card-three"><i></i><i></i><i></i></span>
       </div>
-      <h1 id="home-title" class="home-title">
-        Find it. Call it. <em>SET!</em>
+      <h1
+        id="home-title"
+        class="text-[clamp(38px,12vw,56px)] leading-[0.98] font-extrabold tracking-[-0.055em] sm:text-[clamp(42px,6vw,76px)] phone-short:text-[38px] landscape-short:text-[clamp(40px,6vw,58px)]"
+      >
+        Find it. Call it. <em class="whitespace-nowrap text-accent not-italic">SET!</em>
       </h1>
-      <p class="home-lede" itemprop="description">
+      <p
+        class="mt-6 max-w-[520px] text-[clamp(16px,1.8vw,19px)] text-ink-soft max-sm:mx-auto max-sm:mt-3 phone-short:hidden landscape-short:mt-2 landscape-short:text-md"
+        itemprop="description"
+      >
         Fast eyes, clever patterns, and friendly competition. Easy to learn,
         delightfully tricky to master.
       </p>
@@ -39,13 +52,17 @@
 
     <section
       id="nickname-gate"
-      class="panel nickname-gate home-step view"
+      class="view mx-auto w-full max-w-[440px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8 phone-short:p-4 landscape-short:p-5"
       aria-labelledby="nickname-title"
     >
-      <h2 id="nickname-title" tabindex="-1">What should we call you?</h2>
-      <label class="field-label visually-hidden" for="nickname-input"
-        >Your nickname</label
+      <h2
+        id="nickname-title"
+        class="mb-5 text-xl font-bold tracking-tight sm:text-2xl phone-short:mb-3"
+        tabindex="-1"
       >
+        What should we call you?
+      </h2>
+      <label class="visually-hidden" for="nickname-input">Your nickname</label>
       <input
         id="nickname-input"
         class="text-input"
@@ -56,68 +73,79 @@
         placeholder="Type your nickname"
         aria-describedby="nickname-help nickname-error"
       />
-      <p id="nickname-help" class="field-help">
+      <p id="nickname-help" class="mt-2 text-sm text-ink-faint">
         This is the name your friends will see.
       </p>
       <button
         id="nickname-continue"
-        class="btn btn-primary btn-wide"
+        class="btn btn-primary mt-5 w-full"
         type="button"
       >
         Save name &amp; continue
       </button>
-      <p id="nickname-error" class="field-error" role="alert" hidden></p>
+      <p
+        id="nickname-error"
+        class="mt-2 text-sm text-danger"
+        role="alert"
+        hidden
+      ></p>
     </section>
 
     <section
       id="lobby-picker"
-      class="panel view home-step"
+      class="view mx-auto w-full max-w-[440px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8 phone-short:p-4 landscape-short:p-5"
       hidden
       aria-labelledby="ready-title"
     >
-      <div class="hello-row">
-        <span>Playing as <strong id="hello-name"></strong></span>
-        <button id="change-name" class="link-btn" type="button">
+      <div class="mb-4 flex items-center justify-between gap-2 text-sm text-ink-soft">
+        <span>Playing as <strong id="hello-name" class="text-ink"></strong></span>
+        <button id="change-name" class="link-btn -mr-2" type="button">
           Change name
         </button>
       </div>
 
-      <div class="section-heading-row lobby-heading">
-        <h2 id="ready-title" tabindex="-1">Bring your friends together</h2>
-      </div>
+      <h2
+        id="ready-title"
+        class="mb-5 text-xl font-bold tracking-tight sm:text-2xl phone-short:mb-3"
+        tabindex="-1"
+      >
+        Bring your friends together
+      </h2>
 
-      <button
-        id="create-room-btn"
-        class="btn btn-primary btn-wide"
-        type="button"
-        disabled
-      >
-        Host a private game
-      </button>
-      <button
-        id="create-public-room-btn"
-        class="btn btn-secondary btn-wide"
-        type="button"
-        disabled
-      >
-        Host a public game
-      </button>
-      <p class="field-help">
+      <div class="grid gap-3">
+        <button
+          id="create-room-btn"
+          class="btn btn-primary w-full"
+          type="button"
+          disabled
+        >
+          Host a private game
+        </button>
+        <button
+          id="create-public-room-btn"
+          class="btn btn-secondary w-full"
+          type="button"
+          disabled
+        >
+          Host a public game
+        </button>
+      </div>
+      <p class="mt-3 text-sm text-ink-faint">
         Public games are listed below for anyone to join. Private games are
         invite-only.
       </p>
-      <p id="lobby-error" class="field-error" role="alert" hidden></p>
-      <div id="human-check" class="human-check" hidden></div>
+      <p id="lobby-error" class="mt-2 text-sm text-danger" role="alert" hidden></p>
+      <div id="human-check" class="my-3 flex justify-center" hidden></div>
 
-      <div class="join-by-code">
-        <h3>Have an invite?</h3>
-        <label class="field-label visually-hidden" for="room-code-input"
-          >Game invite code</label
-        >
-        <div class="code-entry-row">
+      <div class="mt-6 border-t border-line pt-6">
+        <h3 class="mb-3 text-xs font-bold tracking-wider text-ink-soft uppercase">
+          Have an invite?
+        </h3>
+        <label class="visually-hidden" for="room-code-input">Game invite code</label>
+        <div class="flex flex-wrap gap-2">
           <input
             id="room-code-input"
-            class="text-input room-code-input"
+            class="text-input min-w-0 flex-[1_1_10rem] font-mono text-md font-bold tracking-[0.08em] uppercase"
             type="text"
             inputmode="text"
             autocomplete="off"
@@ -130,24 +158,29 @@
           />
           <button
             id="join-room-btn"
-            class="btn btn-secondary"
+            class="btn btn-secondary flex-none"
             type="button"
             disabled
           >
             Join game
           </button>
         </div>
-        <p id="room-code-error" class="field-error" role="alert" hidden></p>
+        <p id="room-code-error" class="mt-2 text-sm text-danger" role="alert" hidden></p>
       </div>
 
-      <div class="public-games">
-        <h3 id="public-games-title">Public games</h3>
-        <p id="public-games-empty" class="muted">
+      <div class="mt-6 border-t border-line pt-6">
+        <h3
+          id="public-games-title"
+          class="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase"
+        >
+          Public games
+        </h3>
+        <p id="public-games-empty" class="text-sm text-ink-soft">
           No public games right now. Host one!
         </p>
         <ul
           id="public-games-list"
-          class="row-list"
+          class="row-list max-h-80 overflow-y-auto"
           aria-labelledby="public-games-title"
           hidden
         ></ul>

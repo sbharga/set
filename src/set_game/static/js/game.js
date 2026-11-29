@@ -295,6 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
     detail.textContent = message;
     const backLink = document.createElement("a");
     backLink.href = "/";
+    backLink.className = "link-btn";
     backLink.textContent = "Back to game home";
     views.connecting.append(title, detail);
     if (/credentials|seat belongs/i.test(message)) {
@@ -776,6 +777,7 @@ document.addEventListener("DOMContentLoaded", () => {
       title.className = "row-title";
       title.textContent = p.name;
       const actions = document.createElement("span");
+      actions.className = "row-actions";
       if (p.is_host) actions.appendChild(buildTag("HOST"));
       if (p.player_id === myPlayerId) actions.appendChild(buildTag("YOU"));
       appendBotTags(actions, p);
@@ -999,7 +1001,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "var(--card-red)",
       "var(--card-green)",
       "var(--card-purple)",
-      "var(--accent)",
+      "var(--color-accent)",
     ];
     for (let i = 0; i < 36; i++) {
       const piece = document.createElement("i");

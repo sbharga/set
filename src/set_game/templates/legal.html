@@ -2,13 +2,13 @@
 {% block body_class %}legal-page{% endblock %}
 
 {% block content %}
-  <article class="legal">
-    <h1>{{ legal_title }}</h1>
-    {% if legal_updated %}
-      <p class="legal-updated">Last updated {{ legal_updated }}</p>
-    {% endif %}
-    {% block legal_body %}{% endblock %}
-    <p class="legal-back"><a href="{{ url_for('index') }}">&larr; Back to SET</a></p>
+  <article class="mx-auto max-w-[720px] rounded-lg border border-line bg-surface p-5 text-ink-soft shadow-card sm:p-10">
+    <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">{{ legal_title }}</h1>
+    {% if legal_updated %}<p class="mt-1 text-sm text-ink-faint">Last updated {{ legal_updated }}</p>{% endif %}
+    <div class="mt-5 [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_h2]:mt-8 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3 [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_li+li]:mt-2">
+      {% block legal_body %}{% endblock %}
+    </div>
+    <p class="mt-8"><a class="text-accent underline underline-offset-2" href="{{ url_for('index') }}">&larr; Back to SET</a></p>
   </article>
 {% endblock %}
 

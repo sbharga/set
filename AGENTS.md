@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Real-time multiplayer SET card game: Flask + Flask-SocketIO backend, vanilla JS + hand-written CSS frontend served as-is (no framework, no build step). Aimed at small friend groups; rooms are in-memory only (restart clears everything). Supports a host-configurable computer opponent (`easy`/`medium`/`hard`), no-set voting, spectators, reconnects, and host kick.
+Real-time multiplayer SET card game: Flask + Flask-SocketIO backend, vanilla JS frontend served as-is, CSS built with Tailwind v4 (standalone CLI, output committed; no JS bundler). Aimed at small friend groups; rooms are in-memory only (restart clears everything). Supports a host-configurable computer opponent (`easy`/`medium`/`hard`), no-set voting, spectators, reconnects, and host kick.
 
 Game rules (from README/code): +1 valid set, −1 for a wrong set or buzz timeout, 5s lockout after a penalty, 2.5s room-wide reveal freeze after a valid set, unanimous no-set vote deals 3 cards (scoreless), board refills only up to 12. Ties allowed; spectators excluded from winners.
 
@@ -60,6 +60,7 @@ uv run pytest -k <substring>
 uv run ruff check main.py src tests
 uv run ruff format --check main.py src tests
 uv run mypy main.py src tests
+TAILWINDCSS_VERSION=v4.3.5 uv run tailwindcss -i src/set_game/styles/app.css -o src/set_game/static/css/style.css --minify  # rebuild CSS
 ```
 
 Production (README): `uv sync --frozen --no-dev`, then `SET_ENV=production SECRET_KEY=… uv run --frozen --no-dev gunicorn --worker-class gthread --workers 1 --threads 100 --bind 127.0.0.1:8000 'set_game.app:create_app()'`. **Exactly one worker** — state is in-process. `main.py` refuses `SET_ENV=production`.
@@ -94,7 +95,7 @@ Env vars (all read in `app.py`): `SET_HOST`, `SET_PORT`, `SET_ENV`, `SECRET_KEY`
 
 - Python ≥3.12 managed with **uv** (never pip/venv by hand); commit `uv.lock`.
 - Dependencies: flask, flask-compress, flask-socketio, simple-websocket (WebSocket in threading mode), gunicorn (prod). Dev: pytest, ruff, mypy, types-flask-socketio.
-- No Node/JS toolchain, bundler, or JS linter; JS/CSS edited in place. Node is needed only for the Playwright MCP.
+- No Node/JS toolchain, bundler, or JS linter; JS is edited in place. CSS source is `src/set_game/styles/app.css`; `static/css/style.css` is generated — never edit it; rebuild after changing templates, JS class strings, or app.css. Node is needed only for the Playwright MCP.
 - Don't add eventlet/gevent or multi-worker/multi-instance deployment without moving state out of process (e.g. Redis).
 
 ## Testing & QA

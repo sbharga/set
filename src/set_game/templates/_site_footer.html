@@ -1,11 +1,11 @@
-<footer class="site-footer">
-  <nav class="site-footer-links" aria-label="About this site">
-    <a href="{{ url_for('contact') }}">Contact</a>
-    <a href="{{ url_for('privacy') }}">Privacy</a>
-    <a href="{{ url_for('terms') }}">Terms</a>
-    <a href="{{ url_for('credits') }}">Credits</a>
+<footer class="mx-auto w-full max-w-[1080px] px-6 pt-6 pb-[calc(24px+env(safe-area-inset-bottom))] text-center text-xs text-ink-faint max-sm:px-4">
+  <nav class="flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="About this site">
+    <a class="text-ink-soft underline underline-offset-2 hover:text-accent" href="{{ url_for('contact') }}">Contact</a>
+    <a class="text-ink-soft underline underline-offset-2 hover:text-accent" href="{{ url_for('privacy') }}">Privacy</a>
+    <a class="text-ink-soft underline underline-offset-2 hover:text-accent" href="{{ url_for('terms') }}">Terms</a>
+    <a class="text-ink-soft underline underline-offset-2 hover:text-accent" href="{{ url_for('credits') }}">Credits</a>
   </nav>
-  <p class="site-footer-note">
+  <p class="mx-auto mt-2 max-w-[560px]">
     SET® is a registered trademark of Set Enterprises, Inc. This is an
     unofficial fan project and is not affiliated with or endorsed by them.
   </p>
