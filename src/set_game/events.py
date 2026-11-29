@@ -292,7 +292,7 @@ def _card(code: int) -> dict:
 
 
 def _emit_no_set_vote(
-    game: Game, now: float, *, player_id: str | None = None, voted: bool | None = None
+    game: Game, *, player_id: str | None = None, voted: bool | None = None
 ) -> None:
     socketio.emit(
         "no_set_vote",
@@ -337,7 +337,7 @@ def _settle_no_set_vote(game: Game, now: float) -> None:
         board_before = list(game.board)
         result = game.recheck_no_set_vote(now)
         if result:
-            _emit_no_set_vote(game, now)
+            _emit_no_set_vote(game)
             _emit_no_set_pass(game, now, board_before, result)
 
 
@@ -406,12 +406,11 @@ def _run_bot_action(
             if result in ("voted", "unvoted"):
                 _emit_no_set_vote(
                     game,
-                    now,
                     player_id=BOT_PLAYER_ID,
                     voted=result == "voted",
                 )
             elif result in ("passed-dealt", "passed-game-over"):
-                _emit_no_set_vote(game, now, player_id=BOT_PLAYER_ID, voted=True)
+                _emit_no_set_vote(game, player_id=BOT_PLAYER_ID, voted=True)
                 _emit_no_set_pass(game, now, board_before, result)
                 if result == "passed-dealt":
                     _schedule_bot_action(game)
@@ -1141,9 +1140,9 @@ def on_vote_no_set():
         result = game.toggle_no_set_vote(player_id, now)
 
         if result in ("voted", "unvoted"):
-            _emit_no_set_vote(game, now, player_id=player_id, voted=result == "voted")
+            _emit_no_set_vote(game, player_id=player_id, voted=result == "voted")
         elif result in ("passed-dealt", "passed-game-over"):
-            _emit_no_set_vote(game, now, player_id=player_id, voted=True)
+            _emit_no_set_vote(game, player_id=player_id, voted=True)
             _emit_no_set_pass(game, now, board_before, result)
             if result == "passed-dealt":
                 _schedule_bot_action(game)

@@ -2,7 +2,6 @@
 @import "tailwindcss" source(none);
 @source "../templates";
 @source "../static/js";
-@source not "../static/js/vendor";
 
 @custom-variant phone-short (@media (max-width: 640px) and (max-height: 750px));
 @custom-variant phone-tiny (@media (max-width: 640px) and (max-height: 620px));
@@ -71,7 +70,6 @@
     --card-purple: #6c3483;
     --dur-fast: 0.15s;
     --dur-med: 0.25s;
-    --dur-slow: 0.45s;
   }
 
 * {

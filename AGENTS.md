@@ -13,7 +13,7 @@ Python package at `src/set_game/` (hatchling, src layout). `main.py` at repo roo
 Strict one-way layering — lower layers never import upper ones:
 
 ```
-deck.py    pure rule engine (cards = ints 0–80; is_set, find_any_set, count_sets). No I/O.
+deck.py    pure rule engine (cards = ints 0–80; is_set, find_any_set). No I/O.
 bot.py     pure bot policy (choose_action, reaction_delay, PROFILES). No I/O.
 game.py    per-room state machine (Game/Player/Buzz/Phase). Transport-agnostic; owns ALL rules.
 rooms.py   RoomRegistry singleton `registry` (dict + lock), room codes, MAX_ROOMS.

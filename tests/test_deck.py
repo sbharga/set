@@ -5,7 +5,6 @@ import pytest
 
 from set_game.deck import (
     Card,
-    count_sets,
     find_any_set,
     full_deck,
     is_set,
@@ -155,18 +154,3 @@ def test_find_any_set_returns_none_for_no_set_board():
     b = 1  # oval, red, 1, striped
     board = [a, b]
     assert find_any_set(board) is None
-
-
-def test_count_sets_matches_brute_force():
-    rng = Random(99)
-    deck = shuffled_deck(rng)
-    board = deck[:15]
-    expected = sum(1 for a, b, c in combinations(board, 3) if is_set(a, b, c))
-    assert count_sets(board) == expected
-
-
-def test_count_sets_ignores_none_gaps():
-    rng = Random(7)
-    deck = shuffled_deck(rng)
-    board = deck[:12] + [None, None, None]
-    assert count_sets(board) == count_sets(deck[:12])

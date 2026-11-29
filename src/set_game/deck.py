@@ -12,7 +12,6 @@ hash, and compare.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import combinations
 from random import Random
 
 SHAPES = ("oval", "diamond", "squiggle")
@@ -120,9 +119,3 @@ def find_any_set(cards: list[int]) -> tuple[int, int, int] | None:
             if k > j:
                 return (a, present[j], present[k])
     return None
-
-
-def count_sets(cards: list[int]) -> int:
-    """Count of valid triples among `cards`, ignoring None gaps."""
-    present = [c for c in cards if c is not None]
-    return sum(1 for a, b, c in combinations(present, 3) if is_set(a, b, c))
