@@ -20,14 +20,18 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
+import json
 import logging
 import re
 import threading
 import time
+import urllib.parse
+import urllib.request
 from collections import deque
 from typing import Protocol, cast
 
-from flask import request
+from flask import current_app, request
 from flask_socketio import emit
 from flask_socketio import join_room as sio_join_room
 
@@ -51,6 +55,17 @@ REAPER_INTERVAL_SECONDS = 5
 # freshly created room this much grace before the reaper is allowed to
 # collect it for being empty, so a slow redirect doesn't race the reaper.
 ROOM_CREATION_GRACE_SECONDS = REAPER_INTERVAL_SECONDS * 2
+MAX_CONNECTIONS_PER_IP = 32
+ROOM_CREATIONS_PER_IP = 10
+ROOM_CREATION_WINDOW_SECONDS = 600
+PUBLIC_GAMES_ROOM = "public-games"  # lowercase/hyphen: can never equal a room code
+MAX_PUBLIC_GAMES_LISTED = 50
+PUBLIC_GAMES_INTERVAL_SECONDS = 1
+TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+TURNSTILE_TIMEOUT_SECONDS = 10
+MAX_TURNSTILE_TOKEN_LENGTH = 2048
+HUMAN_CHECK_REQUIRED = "Confirm you're human to take a seat."
+HUMAN_CHECK_FAILED = "We couldn't confirm you're human. Please try again."
 
 # sid -> (room_code, player_id), so disconnect handlers know who left
 # without the client having to tell us (it can't, once it's gone).
@@ -60,15 +75,22 @@ _sid_index: dict[str, tuple[str, str]] = {}
 # a new socket between the old socket's index removal and disconnect update,
 # causing the old handler to mark the newly reconnected player offline.
 _membership_lock = threading.RLock()
-_reaper_lock = threading.Lock()
-_reaper_started = False
+_background_lock = threading.Lock()
+_background_started = False
 # A tiny in-process guard against accidental key-repeat and abusive clients.
 # It limits mutating game events and room creation/join; 30/s is far above
 # any legitimate reconnect rate, and no cross-room/global lock is held while
-# game logic runs.
+# game logic runs. The same leaf lock guards the per-IP connection counts and
+# room-creation windows.
 _action_rate_lock = threading.Lock()
 _action_windows: dict[str, deque[float]] = {}
 MAX_MUTATIONS_PER_SECOND = 30
+_sid_ips: dict[str, str] = {}
+_connections_by_ip: dict[str, int] = {}
+_room_creations_by_ip: dict[str, deque[float]] = {}
+# Guards the last broadcast home-page list; also a leaf lock.
+_public_games_lock = threading.Lock()
+_last_public_games: dict | None = None
 
 
 class _SocketIORequest(Protocol):
@@ -126,6 +148,7 @@ def _allow_mutation(sid: str) -> bool:
 def _players_payload(game: Game, now: float) -> dict:
     return {
         "title": game.title,
+        "is_public": game.is_public,
         "bot_difficulty": (game.bot_difficulty.value if game.bot_difficulty else None),
         "players": [p.to_dict(now) for p in game.players.values()],
         "winner_ids": list(game.winner_ids),
@@ -143,8 +166,11 @@ def _emit_players_updated(game: Game, now: float) -> None:
         socketio.emit("players_updated", payload, to=game.room_code)
 
 
-def _error(message: str) -> None:
-    emit("action_error", {"message": message})
+def _error(message: str, code: str | None = None) -> None:
+    payload = {"message": message}
+    if code:
+        payload["code"] = code
+    emit("action_error", payload)
 
 
 def _mutation_allowed() -> bool:
@@ -152,6 +178,111 @@ def _mutation_allowed() -> bool:
         return True
     _error("Too many actions. Please slow down.")
     return False
+
+
+def _client_ip() -> str:
+    # `socketio.init_app` wraps the WSGI app *outside* ProxyFix, so Socket.IO
+    # handlers see the reverse proxy's address as `remote_addr`; behind
+    # Cloudflare the real client address is in CF-Connecting-IP.
+    if current_app.config.get("TRUST_CF_CONNECTING_IP"):
+        try:
+            return str(
+                ipaddress.ip_address(
+                    request.headers.get("CF-Connecting-IP", "").strip()
+                )
+            )
+        except ValueError:
+            pass
+    return request.remote_addr or "unknown"
+
+
+def _allow_room_creation(ip: str) -> bool:
+    now = _now()
+    with _action_rate_lock:
+        window = _room_creations_by_ip.setdefault(ip, deque())
+        while window and window[0] <= now - ROOM_CREATION_WINDOW_SECONDS:
+            window.popleft()
+        if len(window) >= ROOM_CREATIONS_PER_IP:
+            return False
+        window.append(now)
+        return True
+
+
+def _prune_room_creation_windows(now: float) -> None:
+    with _action_rate_lock:
+        for ip in [
+            ip
+            for ip, window in _room_creations_by_ip.items()
+            if not window or window[-1] <= now - ROOM_CREATION_WINDOW_SECONDS
+        ]:
+            del _room_creations_by_ip[ip]
+
+
+def _turnstile_enabled() -> bool:
+    return bool(current_app.config.get("TURNSTILE_SECRET_KEY"))
+
+
+def _verify_turnstile(token: str, action: str, remote_ip: str) -> bool:
+    """Check a Turnstile token with Cloudflare, failing closed.
+
+    Does network I/O for up to TURNSTILE_TIMEOUT_SECONDS: never call it while
+    holding a lock. The token and secret are never logged.
+    """
+    if not token or len(token) > MAX_TURNSTILE_TOKEN_LENGTH:
+        return False
+    body = urllib.parse.urlencode(
+        {
+            "secret": current_app.config.get("TURNSTILE_SECRET_KEY", ""),
+            "response": token,
+            "remoteip": remote_ip,
+        }
+    ).encode()
+    req = urllib.request.Request(
+        TURNSTILE_VERIFY_URL,
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=TURNSTILE_TIMEOUT_SECONDS) as resp:
+            result = json.load(resp)
+    except (OSError, ValueError):
+        logger.warning("Turnstile siteverify failed", exc_info=True)
+        return False
+    if not isinstance(result, dict) or result.get("success") is not True:
+        logger.info("Turnstile rejected %s: unsuccessful", action)
+        return False
+    if result.get("action") != action:
+        logger.info("Turnstile rejected %s: action mismatch", action)
+        return False
+    trusted_hosts = current_app.config.get("TRUSTED_HOSTS")
+    if trusted_hosts and result.get("hostname") not in trusted_hosts:
+        logger.info("Turnstile rejected %s: hostname mismatch", action)
+        return False
+    return True
+
+
+def _public_games_payload() -> dict:
+    rows = []
+    for code in registry.all_room_codes():
+        game = registry.get(code)
+        if not game:
+            continue
+        with game.lock:
+            entry = game.public_listing()
+        if entry:
+            rows.append((game.created_at, entry))
+    rows.sort(key=lambda row: (row[1]["phase"] != "lobby", -row[0]))
+    return {"games": [entry for _, entry in rows[:MAX_PUBLIC_GAMES_LISTED]]}
+
+
+def _broadcast_public_games() -> None:
+    global _last_public_games
+    payload = _public_games_payload()
+    with _public_games_lock:
+        if payload == _last_public_games:
+            return
+        _last_public_games = payload
+    socketio.emit("public_games", payload, to=PUBLIC_GAMES_ROOM)
 
 
 def _card(code: int) -> dict:
@@ -381,13 +512,25 @@ def _bot_select_cards(
 def on_create_room(data=None):
     if not _mutation_allowed():
         return
-    # The name is retained in the event for backwards-compatible clients,
-    # but creating a private room does not publish or reserve a public seat.
+    # The name only gates the client flow; the creator seats themselves
+    # after redirecting to /room/<code>.
     name = _text_field(data, "name")
     if not _valid_name(name):
         return _error("Enter a nickname using up to 20 printable characters.")
+    is_public = isinstance(data, dict) and data.get("public") is True
+    ip = _client_ip()
+    # The rate limit runs before Turnstile, so a bot's failed attempts also
+    # use up its IP quota and outbound siteverify calls stay bounded.
+    if not _allow_room_creation(ip):
+        return _error(
+            "You've created several games recently. Please try again in a few minutes."
+        )
+    if _turnstile_enabled() and not _verify_turnstile(
+        _text_field(data, "turnstile_token"), "create_room", ip
+    ):
+        return _error(HUMAN_CHECK_FAILED, code="verification_failed")
     try:
-        game = registry.create_room()
+        game = registry.create_room(is_public=is_public)
     except RoomCapacityError:
         return _error("The server is full right now. Please try again in a minute.")
     emit("room_created", {"room_code": game.room_code})
@@ -413,6 +556,23 @@ def on_join_room(data=None):
     if not is_valid_room_code(room_code):
         return _error("That invite code is invalid.")
 
+    ip = _client_ip()
+    token = _text_field(data, "turnstile_token")
+    verified = False
+    if _turnstile_enabled():
+        # Only a new seat needs the human check; a reconnect proves itself
+        # with its credentials. No lock is held across the network call.
+        peek = registry.get(room_code)
+        if peek:
+            with peek.lock:
+                needs_check = player_id not in peek.players
+            if needs_check:
+                if not token:
+                    return _error(HUMAN_CHECK_REQUIRED, code="verification_required")
+                if not _verify_turnstile(token, "join_room", ip):
+                    return _error(HUMAN_CHECK_FAILED, code="verification_failed")
+                verified = True
+
     auth_digest = _credential_digest(player_token)
     sid = _request_sid()
     stale_sid = None
@@ -425,8 +585,12 @@ def on_join_room(data=None):
             return _error("This private game no longer exists.")
         with game.lock:
             existing = game.players.get(player_id)
-            if game.is_blocked(auth_digest):
+            # A housemate's existing seat is never IP-blocked.
+            if game.is_blocked(auth_digest, ip if not existing else None):
                 return _error("You were removed from this game by its host.")
+            # Covers a seat reaped between the peek above and this lock.
+            if not existing and _turnstile_enabled() and not verified:
+                return _error(HUMAN_CHECK_REQUIRED, code="verification_required")
             if existing and not hmac.compare_digest(existing.auth_digest, auth_digest):
                 return _error("This player seat belongs to another browser.")
             if not existing and len(game.players) >= MAX_PLAYERS:
@@ -455,11 +619,31 @@ def on_join_room(data=None):
         socketio.server.disconnect(stale_sid, namespace="/")
 
 
+@socketio.on("connect")
+def on_connect(auth=None):
+    ip = _client_ip()
+    sid = _request_sid()
+    with _action_rate_lock:
+        if _connections_by_ip.get(ip, 0) >= MAX_CONNECTIONS_PER_IP:
+            # Returning False refuses the connection (client: connect_error).
+            return False
+        _connections_by_ip[ip] = _connections_by_ip.get(ip, 0) + 1
+        _sid_ips[sid] = ip
+    return None
+
+
 @socketio.on("disconnect")
 def on_disconnect():
     sid = _request_sid()
     with _action_rate_lock:
         _action_windows.pop(sid, None)
+        ip = _sid_ips.pop(sid, None)
+        if ip:
+            remaining = _connections_by_ip.get(ip, 0) - 1
+            if remaining > 0:
+                _connections_by_ip[ip] = remaining
+            else:
+                _connections_by_ip.pop(ip, None)
     with _membership_lock:
         entry = _sid_index.pop(sid, None)
         if not entry:
@@ -519,7 +703,11 @@ def on_kick_player(data=None):
                 return _error("Use the bot setting to remove the bot.")
             target_sid = target.sid if target.connected else None
             was_buzzing = bool(game.buzz and game.buzz.player_id == target_id)
-            game.remove_player(target_id)
+            target_ip = None
+            if game.is_public and target_sid:
+                with _action_rate_lock:
+                    target_ip = _sid_ips.get(target_sid)
+            game.remove_player(target_id, block_ip=target_ip)
             if target_sid:
                 _sid_index.pop(target_sid, None)
             _emit_players_updated(game, _now())
@@ -592,6 +780,37 @@ def on_configure_bot(data=None):
                 return _error(f"This game already has {MAX_PLAYERS} players.")
             return _error("The bot could not be changed.")
         _emit_players_updated(game, _now())
+
+
+@socketio.on("set_visibility")
+def on_set_visibility(data=None):
+    if not _mutation_allowed():
+        return
+    sid = _request_sid()
+    found = _require_room(sid)
+    if not found:
+        return
+    game, player_id = found
+    value = data.get("public") if isinstance(data, dict) else None
+    if not isinstance(value, bool):
+        return _error("Choose public or private.")
+
+    with game.lock:
+        if not _is_current_socket(game, player_id, sid):
+            return
+        player = game.players.get(player_id)
+        if not player or not player.is_host:
+            return _error("Only the host can change who can find this game.")
+        game.is_public = value
+        _emit_players_updated(game, _now())
+
+
+@socketio.on("watch_public_games")
+def on_watch_public_games():
+    if not _mutation_allowed():
+        return
+    sio_join_room(PUBLIC_GAMES_ROOM)
+    emit("public_games", _public_games_payload())
 
 
 @socketio.on("start_game")
@@ -954,12 +1173,12 @@ def _reap_room(room_code: str, now: float) -> None:
                 registry.remove(room_code)
 
 
-def start_background_reaper(sio) -> None:
-    global _reaper_started
-    with _reaper_lock:
-        if _reaper_started:
+def start_background_tasks(sio) -> None:
+    global _background_started
+    with _background_lock:
+        if _background_started:
             return
-        _reaper_started = True
+        _background_started = True
 
     def _loop():
         while True:
@@ -970,5 +1189,18 @@ def start_background_reaper(sio) -> None:
                     _reap_room(room_code, now)
                 except Exception:
                     logger.exception("Room reaper failed for room %s", room_code)
+            _prune_room_creation_windows(now)
+
+    # Diff-and-push from one loop means no individual handler (join,
+    # disconnect, kick, phase change, reaper, visibility) has to remember to
+    # refresh the home-page list; clients still only receive pushes.
+    def _public_games_loop():
+        while True:
+            sio.sleep(PUBLIC_GAMES_INTERVAL_SECONDS)
+            try:
+                _broadcast_public_games()
+            except Exception:
+                logger.exception("Public games broadcast failed")
 
     sio.start_background_task(_loop)
+    sio.start_background_task(_public_games_loop)

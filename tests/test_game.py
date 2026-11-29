@@ -615,3 +615,39 @@ def test_connected_bot_does_not_preserve_disconnected_finished_standings():
 
     assert g.drop_stale_disconnects(disconnected_at + 61) == ids
     assert list(g.players) == [BOT_PLAYER_ID]
+
+
+def test_public_listing_hides_private_full_finished_and_hostless_games():
+    g, ids = make_game(n_players=2)
+    assert g.public_listing() is None
+
+    g.is_public = True
+    listing = g.public_listing()
+    assert listing is not None
+    assert listing["phase"] == "lobby"
+    assert listing["players"] == 2
+    assert listing["max_players"] == 8
+    assert "title" not in listing
+
+    g.mark_disconnected(ids[0], time.monotonic())
+    g.mark_disconnected(ids[1], time.monotonic())
+    assert g.public_listing() is None
+
+    full, _ = make_game(n_players=8)
+    full.is_public = True
+    assert full.public_listing() is None
+
+    finished, _ = make_game(n_players=2)
+    finished.is_public = True
+    finished.start()
+    finished._finish()
+    assert finished.public_listing() is None
+
+
+def test_ip_block_applies_only_to_new_identities():
+    g, ids = make_game(n_players=2)
+    g.remove_player(ids[1], block_ip="203.0.113.7")
+
+    assert g.is_blocked("other", "203.0.113.7") is True
+    assert g.is_blocked("other", None) is False
+    assert g.is_blocked("other", "198.51.100.2") is False

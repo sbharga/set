@@ -668,14 +668,39 @@ kbd {
 .lobby-heading h2 {
   margin-bottom: 0;
 }
-.join-by-code {
+.join-by-code,
+.public-games {
   margin-top: var(--space-5);
   padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
-.join-by-code h3 {
+.join-by-code h3,
+.public-games h3 {
   margin: 0 0 var(--space-1);
   font-size: var(--text-lg);
+}
+.public-games .row-list {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
+.public-games .row-list .row-meta {
+  display: block;
+}
+.human-check {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-3) 0;
+}
+.visibility-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  cursor: pointer;
 }
 .code-entry-row {
   display: flex;
@@ -2121,7 +2146,8 @@ kbd {
   .hello-row {
     margin-bottom: var(--space-3);
   }
-  .join-by-code {
+  .join-by-code,
+  .public-games {
     margin-top: var(--space-3);
     padding-top: var(--space-3);
   }
@@ -2176,7 +2202,8 @@ kbd {
   .hello-row {
     margin-bottom: var(--space-3);
   }
-  .join-by-code {
+  .join-by-code,
+  .public-games {
     margin-top: var(--space-3);
     padding-top: var(--space-3);
   }

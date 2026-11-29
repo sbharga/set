@@ -14,6 +14,10 @@
     <span class="deck-icon" aria-hidden="true"></span>
     <span><strong id="deck-count">0</strong> cards left in deck</span>
   </div>
+  <label id="visibility-control" class="visibility-switch" hidden>
+    <input id="public-toggle" type="checkbox" />
+    <span>Public</span>
+  </label>
 {% endblock %}
 
 {% block content %}
@@ -23,6 +27,8 @@
       <h1 id="connecting-title" class="status-title" tabindex="-1">Joining the game…</h1>
       <p>Getting your seat ready.</p>
     </section>
+
+    <div id="human-check" class="human-check" hidden></div>
 
     <section id="waiting-view" class="waiting-view view" hidden>
       <div class="waiting-heading">
@@ -58,6 +64,10 @@
           >
         </div>
       </div>
+
+      <p id="public-note" class="notice" hidden>
+        This game is public: anyone can find and join it from the home page.
+      </p>
 
       <div class="section-heading-row">
         <h2 class="section-label">Who’s playing</h2>
@@ -190,5 +200,6 @@
 {% endblock %}
 
 {% block scripts %}
+  <script src="{{ url_for('static', filename='js/human-check.js') }}"></script>
   <script src="{{ url_for('static', filename='js/game.js') }}"></script>
 {% endblock %}

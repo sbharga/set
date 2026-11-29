@@ -43,14 +43,14 @@ class RoomRegistry:
         # cryptographically secure source rather than a predictable PRNG.
         return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
-    def create_room(self) -> Game:
+    def create_room(self, *, is_public: bool = False) -> Game:
         with self._lock:
             if len(self._rooms) >= MAX_ROOMS:
                 raise RoomCapacityError("room limit reached")
             for _ in range(50):
                 code = self._generate_code()
                 if code not in self._rooms:
-                    game = Game(room_code=code)
+                    game = Game(room_code=code, is_public=is_public)
                     self._rooms[code] = game
                     return game
             raise RuntimeError("could not allocate a unique room code")

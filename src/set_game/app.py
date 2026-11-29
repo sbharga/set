@@ -76,6 +76,36 @@ def create_app() -> Flask:
         app.config["TRUSTED_HOSTS"] = [
             host.strip() for host in trusted_hosts.split(",") if host.strip()
         ]
+    site_key = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+    turnstile_secret = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+    if bool(site_key) != bool(turnstile_secret):
+        raise RuntimeError(
+            "Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither"
+        )
+    if production:
+        if not site_key:
+            raise RuntimeError(
+                "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set "
+                "when SET_ENV=production"
+            )
+        if not trusted_hosts:
+            raise RuntimeError("SET_TRUSTED_HOSTS must be set when SET_ENV=production")
+    app.config["TURNSTILE_SITE_KEY"] = site_key
+    app.config["TURNSTILE_SECRET_KEY"] = turnstile_secret
+    # Production sits behind Cloudflare, which sets CF-Connecting-IP.
+    app.config["TRUST_CF_CONNECTING_IP"] = production
+    app.jinja_env.globals["turnstile_site_key"] = site_key
+    # Turnstile loads a script and renders an iframe from Cloudflare; without
+    # `frame-src` the iframe would fall back to `default-src 'self'`.
+    script_src = "'self' https://challenges.cloudflare.com" if site_key else "'self'"
+    csp = (
+        f"default-src 'self'; script-src {script_src}; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+        "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    )
+    if site_key:
+        csp += "; frame-src https://challenges.cloudflare.com"
     # Only trust forwarded headers when deployed behind the production reverse
     # proxy; doing so for a directly exposed development server would trust
     # client input.
@@ -105,12 +135,7 @@ def create_app() -> Flask:
 
     @app.after_request
     def security_headers(response):
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
-            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
-        )
+        response.headers.setdefault("Content-Security-Policy", csp)
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
@@ -177,7 +202,7 @@ def create_app() -> Flask:
             abort(404)
         return render_template("room.html", room_code=room_code)
 
-    events.start_background_reaper(socketio)
+    events.start_background_tasks(socketio)
 
     return app
 

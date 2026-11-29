@@ -75,7 +75,7 @@
     />
     {% block head_extra %}{% endblock %}
   </head>
-  <body class="{% block body_class %}{% endblock %}">
+  <body class="{% block body_class %}{% endblock %}"{% if turnstile_site_key %} data-turnstile-site-key="{{ turnstile_site_key }}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="topbar">
       <a class="brand" href="/" aria-label="SET game home">

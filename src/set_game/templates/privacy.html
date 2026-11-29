@@ -1,6 +1,6 @@
 {% extends "legal.html" %}
 {% set legal_title = "Privacy Policy" %}
-{% set legal_updated = "27 November 2026" %}
+{% set legal_updated = "29 November 2026" %}
 {% set seo_title = "Privacy Policy | SET" %}
 {% set seo_description = "What SET stores about you: a nickname for the length of a game, no accounts, no ads, no analytics." %}
 {% set seo_canonical = url_for('privacy', _external=true) %}
@@ -31,8 +31,22 @@
       when you press the buttons, which is needed to run the game.
     </li>
     <li>
-      <strong>The room</strong>. Anyone who has a room's invite link can join
-      it and see the nicknames and scores in it.
+      <strong>The room</strong>. Private rooms are reachable only by invite
+      link. <strong>Public</strong> rooms appear on the home page (without
+      nicknames), and anyone can join them and see the nicknames and scores in
+      them.
+    </li>
+    <li>
+      <strong>Your IP address</strong>, held in server memory to limit
+      connections per network and room creation. It is kept for 10 minutes
+      after you create a room, and for the life of a public room if its host
+      removes you.
+    </li>
+    <li>
+      <strong>Human check</strong>. Creating a room or taking a new seat runs
+      Cloudflare Turnstile, which processes browser and device signals under
+      <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's
+      privacy policy</a>.
     </li>
   </ul>
 
@@ -72,8 +86,9 @@
   <h2>Sharing</h2>
   <p>
     I do not sell your data or share it for advertising. The only other people
-    who see your nickname and score are the players in your room. The hosting
-    providers above process request data on my behalf in order to run the site.
+    who see your nickname and score are the players in your room (anyone, for
+    public rooms). The hosting providers above process request data on my
+    behalf in order to run the site.
   </p>
 
   <h2>Children</h2>

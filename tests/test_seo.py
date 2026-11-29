@@ -85,6 +85,8 @@ def test_production_https_uses_transport_security_headers(monkeypatch):
     monkeypatch.setenv("SET_ENV", "production")
     monkeypatch.setenv("SECRET_KEY", "test-secret")
     monkeypatch.setenv("SET_TRUSTED_HOSTS", "example.test")
+    monkeypatch.setenv("TURNSTILE_SITE_KEY", "site-key")
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "secret-key")
     production_app = create_app()
 
     with production_app.test_client() as client:
@@ -92,6 +94,34 @@ def test_production_https_uses_transport_security_headers(monkeypatch):
 
     assert response.status_code == 200
     assert response.headers["Strict-Transport-Security"].startswith("max-age=31536000")
+
+
+def test_production_requires_turnstile_keys(monkeypatch):
+    monkeypatch.setenv("SET_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SET_TRUSTED_HOSTS", "example.test")
+    monkeypatch.delenv("TURNSTILE_SITE_KEY", raising=False)
+    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+
+    with pytest.raises(RuntimeError, match="TURNSTILE"):
+        create_app()
+
+
+def test_csp_allows_turnstile_only_when_enabled(monkeypatch):
+    monkeypatch.delenv("TURNSTILE_SITE_KEY", raising=False)
+    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+    with create_app().test_client() as client:
+        plain = client.get("/")
+    assert "challenges.cloudflare.com" not in plain.headers["Content-Security-Policy"]
+    assert "data-turnstile-site-key" not in plain.get_data(as_text=True)
+
+    monkeypatch.setenv("TURNSTILE_SITE_KEY", "site-key")
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "secret-key")
+    with create_app().test_client() as client:
+        enabled = client.get("/")
+    csp = enabled.headers["Content-Security-Policy"]
+    assert "frame-src https://challenges.cloudflare.com" in csp
+    assert 'data-turnstile-site-key="site-key"' in enabled.get_data(as_text=True)
 
 
 def test_versioned_static_assets_are_immutable_but_stale_versions_revalidate(app):

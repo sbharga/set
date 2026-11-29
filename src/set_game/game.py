@@ -99,6 +99,7 @@ class Game:
     # Bot choices must not consume the deck RNG and alter future shuffles.
     bot_rng: Random = field(default_factory=Random, compare=False, repr=False)
     created_at: float = field(default_factory=time.monotonic)
+    is_public: bool = False
 
     phase: Phase = Phase.LOBBY
     players: dict[str, Player] = field(default_factory=dict)  # player_id -> Player
@@ -119,6 +120,9 @@ class Game:
     # room-lifetime-only: anonymous users can otherwise create a fresh
     # identity, but a kicked tab cannot immediately reclaim its old seat.
     blocked_auth_digests: set[str] = field(default_factory=set, repr=False)
+    # IPs of players the host kicked from a public room; kept for the room's
+    # lifetime. Private rooms never record these (households share an IP).
+    blocked_ips: set[str] = field(default_factory=set, repr=False)
     # Every scheduled bot thought captures this value. Incrementing it makes
     # older sleepers harmless after a human action or configuration change.
     bot_action_generation: int = 0
@@ -215,10 +219,38 @@ class Game:
     def human_players(self) -> list[Player]:
         return [p for p in self.players.values() if not p.is_bot]
 
-    def is_blocked(self, auth_digest: str) -> bool:
-        return auth_digest in self.blocked_auth_digests
+    def is_blocked(self, auth_digest: str, ip: str | None = None) -> bool:
+        return auth_digest in self.blocked_auth_digests or (
+            ip is not None and ip in self.blocked_ips
+        )
 
-    def remove_player(self, player_id: str) -> Player | None:
+    def public_listing(self) -> dict | None:
+        """Anonymous home-page entry, or None when the room isn't joinable.
+
+        Never includes the title or any player names. Seats count the bot and
+        players still inside their reconnect grace period, matching the
+        waiting room's "N of 8".
+        """
+        if (
+            not self.is_public
+            or self.phase == Phase.FINISHED
+            or len(self.players) >= MAX_PLAYERS
+            or not any(p.connected and not p.is_bot for p in self.players.values())
+        ):
+            return None
+        return {
+            "room_code": self.room_code,
+            "phase": self.phase.value,
+            "players": len(self.players),
+            "max_players": MAX_PLAYERS,
+            "bot_difficulty": (
+                self.bot_difficulty.value if self.bot_difficulty else None
+            ),
+        }
+
+    def remove_player(
+        self, player_id: str, *, block_ip: str | None = None
+    ) -> Player | None:
         """Permanently remove a player at the host's request.
 
         Unlike a disconnect, removal does not retain a reconnecting seat or
@@ -233,6 +265,8 @@ class Game:
         self.no_set_votes.discard(player_id)
         if p.auth_digest:
             self.blocked_auth_digests.add(p.auth_digest)
+        if block_ip:
+            self.blocked_ips.add(block_ip)
         del self.players[player_id]
         self.order.remove(player_id)
         if p.is_host:
@@ -602,6 +636,7 @@ class Game:
         return {
             "room_code": self.room_code,
             "title": self.title,
+            "is_public": self.is_public,
             "phase": self.phase.value,
             "bot_difficulty": (
                 self.bot_difficulty.value if self.bot_difficulty else None

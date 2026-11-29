@@ -87,6 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const validPlayerToken = /^[A-Za-z0-9_-]{32,128}$/.test(
     myPlayerToken || "",
   );
+  const hadStoredSeat = validPlayerId && validPlayerToken;
   if (!validPlayerId || !validPlayerToken) {
     myPlayerId = null;
     myPlayerToken = null;
@@ -166,6 +167,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const gameStatusEl = document.getElementById("game-status");
   const botDifficultySelect = document.getElementById("bot-difficulty-select");
   const botSettingStatusEl = document.getElementById("bot-setting-status");
+  const visibilityControl = document.getElementById("visibility-control");
+  const publicToggle = document.getElementById("public-toggle");
+  const publicNote = document.getElementById("public-note");
 
   const REDUCED_MOTION = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -179,6 +183,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let connectionReady = false;
   let removedFromRoom = false;
   let joinPending = false;
+  let seatConfirmed = hadStoredSeat;
+  let humanCheckInFlight = false;
   let rejectedSelectionPending = false;
   let selectionAnimationGeneration = 0;
   let rovingCardCode = null;
@@ -308,6 +314,34 @@ document.addEventListener("DOMContentLoaded", () => {
     requestAnimationFrame(() => title.focus());
   }
 
+  // A new seat needs a Turnstile token; a reconnect to a confirmed seat
+  // does not. Tokens are single-use, so each join gets a fresh one.
+  async function sendJoin() {
+    if (removedFromRoom || humanCheckInFlight) return;
+    let token = "";
+    if (!seatConfirmed && SetHumanCheck.enabled) {
+      humanCheckInFlight = true;
+      try {
+        token = await SetHumanCheck.getToken("join_room");
+      } catch (_error) {
+        humanCheckInFlight = false;
+        showTerminalConnection(
+          "We couldn’t confirm you’re human. Reload the page to try again.",
+        );
+        return;
+      }
+      humanCheckInFlight = false;
+      if (!socket.connected) return; // the next "connect" retries
+    }
+    socket.emit("join_room", {
+      room_code: roomCode,
+      name: myName,
+      player_id: myPlayerId,
+      player_token: myPlayerToken,
+      turnstile_token: token,
+    });
+  }
+
   socket.on("connect", () => {
     if (removedFromRoom) return;
     // Stay read-only until the server answers with a fresh room snapshot.
@@ -315,12 +349,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // tab was offline.
     connectionReady = false;
     joinPending = true;
-    socket.emit("join_room", {
-      room_code: roomCode,
-      name: myName,
-      player_id: myPlayerId,
-      player_token: myPlayerToken,
-    });
+    sendJoin();
   });
 
   socket.on("disconnect", (reason) => {
@@ -342,9 +371,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   socket.on("joined", () => {
     hasJoined = true;
+    seatConfirmed = true;
+  });
+
+  socket.on("connect_error", () => {
+    if (!socket.active)
+      showTerminalConnection(
+        "Too many connections from your network. Close some SET tabs and try again.",
+      );
   });
 
   socket.on("action_error", (data) => {
+    // Only sent when the join carried no token, so this can't loop.
+    if (data.code === "verification_required" && joinPending && SetHumanCheck.enabled) {
+      seatConfirmed = false;
+      sendJoin();
+      return;
+    }
     if (!hasJoined || joinPending) {
       joinPending = false;
       showTerminalConnection(data.message);
@@ -354,6 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
     toast(data.message, "error");
     announce(data.message);
     if (latestSnapshot?.phase === "lobby") updateBotControl(latestSnapshot);
+    if (latestSnapshot) updateVisibilityControl(latestSnapshot);
   });
 
   socket.on("room_state", (snapshot) => renderSnapshot(snapshot));
@@ -368,6 +412,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (Object.prototype.hasOwnProperty.call(data, "bot_difficulty"))
       latestSnapshot.bot_difficulty = data.bot_difficulty;
     if (data.winner_ids) latestSnapshot.winner_ids = data.winner_ids;
+    if (Object.prototype.hasOwnProperty.call(data, "is_public")) {
+      latestSnapshot.is_public = data.is_public;
+      updateVisibilityControl(latestSnapshot);
+    }
     if (data.no_set_vote) {
       noSetVoters = new Set(data.no_set_vote.voters);
       noSetNeeded = data.no_set_vote.needed;
@@ -571,12 +619,7 @@ document.addEventListener("DOMContentLoaded", () => {
       connectionReady = false;
       updateControlsEnabled();
       updateConnectionControls();
-      socket.emit("join_room", {
-        room_code: roomCode,
-        name: myName,
-        player_id: myPlayerId,
-        player_token: myPlayerToken,
-      });
+      sendJoin();
     }
   });
 
@@ -624,6 +667,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (botSettingStatusEl.textContent !== status)
       botSettingStatusEl.textContent = status;
   }
+
+  function updateVisibilityControl(snapshot) {
+    const me = snapshot.players.find((p) => p.player_id === myPlayerId);
+    visibilityControl.hidden = !me?.is_host;
+    publicToggle.checked = !!snapshot.is_public;
+    publicToggle.disabled = !(connectionReady && me?.connected);
+    publicNote.hidden = !snapshot.is_public;
+  }
+  publicToggle.addEventListener("change", () => {
+    if (!isHost() || !connectionReady) {
+      updateVisibilityControl(latestSnapshot);
+      return;
+    }
+    socket.emit("set_visibility", { public: publicToggle.checked });
+  });
 
   function renderSnapshot(snapshot) {
     const previousPhase = latestSnapshot?.phase;
@@ -689,6 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderGameOver(snapshot, previousPhase !== "finished");
       showView("gameover");
     }
+    updateVisibilityControl(snapshot);
   }
 
   function nameFor(playerId) {
@@ -1079,6 +1138,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .forEach((button) => {
         if (!connectionReady) button.disabled = true;
       });
+    if (!connectionReady) publicToggle.disabled = true;
   }
 
   function effectiveSelectedCount() {

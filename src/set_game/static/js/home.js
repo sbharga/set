@@ -1,5 +1,5 @@
-/* Private-game entry: create a room or open a host-provided invite code.
- * Rooms are intentionally never listed or discoverable from this page. */
+/* Game entry: create a private or public room, open an invite code, or join
+ * a listed public game. */
 
 document.addEventListener("DOMContentLoaded", () => {
   const NICK_KEY = "set_nickname";
@@ -13,6 +13,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const codeError = document.getElementById("room-code-error");
   const continueBtn = document.getElementById("nickname-continue");
   const createRoomBtn = document.getElementById("create-room-btn");
+  const createPublicRoomBtn = document.getElementById("create-public-room-btn");
+  const publicGamesList = document.getElementById("public-games-list");
+  const publicGamesEmpty = document.getElementById("public-games-empty");
   const codeInput = document.getElementById("room-code-input");
   const joinRoomBtn = document.getElementById("join-room-btn");
   const requestedRoom = new URLSearchParams(window.location.search)
@@ -102,44 +105,118 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const socket = io({ transports: ["websocket", "polling"], tryAllTransports: true });
   let createTimeout = null;
+  const hostButtons = [
+    [createRoomBtn, "Host a private game", false],
+    [createPublicRoomBtn, "Host a public game", true],
+  ];
+  function resetHostButtons() {
+    for (const [button, label] of hostButtons) {
+      button.textContent = label;
+      button.disabled = !socket.connected;
+    }
+  }
   function setConnection(connected) {
-    createRoomBtn.disabled = !connected;
     if (!connected) clearTimeout(createTimeout);
     if (connected) lobbyError.hidden = true;
-    if (connected || createRoomBtn.textContent !== "Host a new game")
-      createRoomBtn.textContent = "Host a new game";
+    resetHostButtons();
   }
-  socket.on("connect", () => setConnection(true));
+  socket.on("connect", () => {
+    setConnection(true);
+    socket.emit("watch_public_games");
+  });
   socket.on("disconnect", () => setConnection(false));
   socket.on("connect_error", () => {
     setConnection(false);
     showLobbyError(
-      "We can’t reach the game server yet. Check your connection and try again.",
+      !socket.active
+        ? "Too many connections from your network. Close some SET tabs and try again."
+        : "We can’t reach the game server yet. Check your connection and try again.",
     );
   });
   socket.on("action_error", (data) => {
     clearTimeout(createTimeout);
-    createRoomBtn.textContent = "Host a new game";
-    createRoomBtn.disabled = !socket.connected;
+    resetHostButtons();
     showLobbyError(data.message);
   });
   socket.on("room_created", (data) => {
     clearTimeout(createTimeout);
     window.location.href = `/room/${data.room_code}`;
   });
+  socket.on("public_games", (data) =>
+    renderPublicGames(Array.isArray(data?.games) ? data.games : []),
+  );
 
-  createRoomBtn.addEventListener("click", () => {
+  function renderPublicGames(games) {
+    const rows = [];
+    for (const game of games) {
+      if (!CODE_RE.test(game.room_code)) continue;
+      const lobby = game.phase === "lobby";
+      const title = lobby ? "Waiting for players" : "Match in progress";
+      const bot = game.bot_difficulty
+        ? ` · ${game.bot_difficulty.charAt(0).toUpperCase()}${game.bot_difficulty.slice(1)} bot`
+        : "";
+      const meta = `${game.players} of ${game.max_players} players${bot}`;
+      const label = lobby ? "Join" : "Watch";
+
+      const row = document.createElement("li");
+      const text = document.createElement("div");
+      const titleEl = document.createElement("span");
+      titleEl.className = "row-title";
+      titleEl.textContent = title;
+      const metaEl = document.createElement("span");
+      metaEl.className = "row-meta";
+      metaEl.textContent = meta;
+      text.append(titleEl, metaEl);
+      const link = document.createElement("a");
+      link.className = "btn btn-secondary";
+      link.href = `/room/${game.room_code}`;
+      link.textContent = label;
+      link.setAttribute("aria-label", `${label} public game: ${title}, ${meta}`);
+      row.append(text, link);
+      rows.push(row);
+    }
+    publicGamesList.replaceChildren(...rows);
+    publicGamesList.hidden = rows.length === 0;
+    publicGamesEmpty.hidden = rows.length > 0;
+  }
+
+  async function createRoom(isPublic, button) {
     lobbyError.hidden = true;
-    createRoomBtn.disabled = true;
-    createRoomBtn.textContent = "Creating your game…";
-    socket.emit("create_room", { name: sessionGet(NICK_KEY) });
+    for (const [other] of hostButtons) other.disabled = true;
+    button.textContent = "Checking you’re human…";
+    let token = "";
+    try {
+      token = await SetHumanCheck.getToken("create_room");
+    } catch (_error) {
+      resetHostButtons();
+      showLobbyError(
+        "We couldn’t confirm you’re human. Check that nothing is blocking challenges.cloudflare.com and try again.",
+      );
+      return;
+    }
+    if (!socket.connected) {
+      resetHostButtons();
+      return;
+    }
+    button.textContent = "Creating your game…";
+    socket.emit("create_room", {
+      name: sessionGet(NICK_KEY),
+      public: isPublic,
+      turnstile_token: token,
+    });
     clearTimeout(createTimeout);
+    // Siteverify can take up to 10s server-side.
     createTimeout = setTimeout(() => {
-      createRoomBtn.textContent = "Host a new game";
-      createRoomBtn.disabled = !socket.connected;
+      resetHostButtons();
       showLobbyError("Creating the game took too long. Please try again.");
-    }, 5000);
-  });
+    }, 15000);
+  }
+  for (const [button, , isPublic] of hostButtons) {
+    button.addEventListener("click", (e) => {
+      if (e.detail > 1) return;
+      createRoom(isPublic, button);
+    });
+  }
 
   function joinByCode() {
     const code = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "");

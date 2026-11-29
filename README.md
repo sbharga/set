@@ -1,6 +1,6 @@
 # SET — Versus Mode
 
-A real-time multiplayer implementation of the card game SET, built with Flask and Socket.IO. Create a private game, share its invite link (or its 10-character code), and race to find sets with friends or an optional computer player. Rooms are never listed or discoverable from the home page.
+A real-time multiplayer implementation of the card game SET, built with Flask and Socket.IO. Host a private game, share its invite link (or its 10-character code), and race to find sets with friends or an optional computer player. Hosts can instead make a game public: it is then listed on the home page, without nicknames, for anyone to join. Private rooms are never listed. The host can switch a room between public and private at any time. Cloudflare Turnstile protects room creation and taking a new seat; set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to enable it locally (it is off when neither is set).
 
 ## How it plays
 
@@ -37,7 +37,10 @@ Required environment variables:
 
 - `SET_ENV=production`
 - `SECRET_KEY` — a generated secret; startup fails without it.
-- `SET_TRUSTED_HOSTS=<your subdomain>`
+- `SET_TRUSTED_HOSTS=<your subdomain>` — also checked against the hostname Cloudflare reports for each Turnstile token.
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` — a Cloudflare Turnstile widget's keys; startup fails without both. The widget's hostnames must include the production host.
+
+The app trusts the `CF-Connecting-IP` header for per-IP limits (connections, room creation, kicking from public rooms), so the VM's firewall must only accept HTTP(S) from Cloudflare IP ranges.
 
 The health check is `GET /healthz`.
 
