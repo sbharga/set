@@ -515,7 +515,7 @@ kbd {
   border-bottom: 0;
 }
 .row-list .link-btn {
-  margin-inline-end: calc(--spacing(2) * -1);
+  padding-inline-end: 0;
 }
 .row-actions {
   display: flex;
@@ -1448,9 +1448,6 @@ kbd {
 .toast.toast-error {
   background: var(--color-danger);
 }
-.toast.toast-success {
-  background: var(--color-success);
-}
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -1967,6 +1964,7 @@ kbd {
   flex: 1 0 auto;
   width: 100%;
   min-height: 0;
+  padding-bottom: 0;
 }
 
 }

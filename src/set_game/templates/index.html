@@ -52,7 +52,7 @@
 
     <section
       id="nickname-gate"
-      class="view mx-auto w-full max-w-[440px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8 phone-short:p-4 landscape-short:p-5"
+      class="view mx-auto w-full max-w-[440px]"
       aria-labelledby="nickname-title"
     >
       <h2
@@ -71,14 +71,11 @@
         autocomplete="nickname"
         enterkeyhint="go"
         placeholder="Type your nickname"
-        aria-describedby="nickname-help nickname-error"
+        aria-describedby="nickname-error"
       />
-      <p id="nickname-help" class="mt-2 text-sm text-ink-faint">
-        This is the name your friends will see.
-      </p>
       <button
         id="nickname-continue"
-        class="btn btn-primary mt-5 w-full"
+        class="btn btn-primary mt-4 w-full"
         type="button"
       >
         Save name &amp; continue
@@ -93,7 +90,7 @@
 
     <section
       id="lobby-picker"
-      class="view mx-auto w-full max-w-[440px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8 phone-short:p-4 landscape-short:p-5"
+      class="view mx-auto w-full max-w-[440px]"
       hidden
       aria-labelledby="ready-title"
     >
@@ -130,10 +127,6 @@
           Host a public game
         </button>
       </div>
-      <p class="mt-3 text-sm text-ink-faint">
-        Public games are listed below for anyone to join. Private games are
-        invite-only.
-      </p>
       <p id="lobby-error" class="mt-2 text-sm text-danger" role="alert" hidden></p>
       <div id="human-check" class="my-3 flex justify-center" hidden></div>
 

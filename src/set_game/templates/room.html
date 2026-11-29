@@ -32,16 +32,12 @@
     <div id="human-check" class="my-3 flex justify-center" hidden></div>
 
     <section id="waiting-view" class="view flex flex-col justify-center-safe" hidden>
-      <div class="mx-auto w-full max-w-[560px] rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6 md:p-8">
+      <div class="mx-auto w-full max-w-[560px]">
         <header class="text-center">
           <h1 class="text-xl font-bold tracking-tight sm:text-2xl" id="waiting-title" tabindex="-1">Waiting room</h1>
-          <p class="mt-1 text-ink-soft phone-tiny:hidden">
-            Invite your crew, then start when everyone is here.
-          </p>
         </header>
 
-        <div class="mt-5 flex flex-col items-center gap-3 rounded-md border border-line bg-paper px-4 py-5 text-center max-sm:py-4 landscape-short:flex-row landscape-short:flex-wrap landscape-short:justify-center landscape-short:py-3">
-          <span class="text-xs font-bold tracking-wider text-ink-soft uppercase phone-tiny:hidden landscape-short:hidden">Share this game</span>
+        <div class="mt-6 flex flex-col items-center gap-3 text-center landscape-short:flex-row landscape-short:flex-wrap landscape-short:justify-center">
           <span class="visually-hidden">Invite code:</span>
           <strong class="font-mono text-[clamp(24px,5vw,34px)] font-bold tracking-[0.12em] text-accent" id="invite-code"></strong>
           <button
@@ -64,10 +60,6 @@
             >
           </div>
         </div>
-
-        <p id="public-note" class="mt-4 rounded-r-sm border-l-3 border-accent bg-accent-soft px-4 py-3 text-left text-sm text-ink-soft" hidden>
-          This game is public: anyone can find and join it from the home page.
-        </p>
 
         <div class="mt-6 mb-1 flex items-center justify-between gap-3">
           <h2 class="text-xs font-bold tracking-wider text-ink-soft uppercase">Who’s playing</h2>

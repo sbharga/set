@@ -2,7 +2,7 @@
 {% block body_class %}legal-page{% endblock %}
 
 {% block content %}
-  <article class="mx-auto max-w-[720px] rounded-lg border border-line bg-surface p-5 text-ink-soft shadow-card sm:p-10">
+  <article class="mx-auto max-w-[720px] text-ink-soft">
     <h1 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">{{ legal_title }}</h1>
     {% if legal_updated %}<p class="mt-1 text-sm text-ink-faint">Last updated {{ legal_updated }}</p>{% endif %}
     <div class="mt-5 [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_h2]:mt-8 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-ink [&_p]:mt-3 [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_li+li]:mt-2">

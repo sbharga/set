@@ -169,7 +169,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const botSettingStatusEl = document.getElementById("bot-setting-status");
   const visibilityControl = document.getElementById("visibility-control");
   const publicToggle = document.getElementById("public-toggle");
-  const publicNote = document.getElementById("public-note");
 
   const REDUCED_MOTION = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -674,7 +673,6 @@ document.addEventListener("DOMContentLoaded", () => {
     visibilityControl.hidden = !me?.is_host;
     publicToggle.checked = !!snapshot.is_public;
     publicToggle.disabled = !(connectionReady && me?.connected);
-    publicNote.hidden = !snapshot.is_public;
   }
   publicToggle.addEventListener("change", () => {
     if (!isHost() || !connectionReady) {
@@ -1865,14 +1863,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!copied) throw new Error("copy failed");
       manualCopyEl.hidden = true;
       copyLinkBtn.textContent = "Copied!";
-      toast("Invite link copied!", "success");
     } catch {
       inviteLinkInput.value = inviteUrl;
       manualCopyEl.hidden = false;
       inviteLinkInput.focus();
       inviteLinkInput.select();
       copyLinkBtn.textContent = "Link selected";
-      toast("Press Ctrl+C, ⌘C, or choose Copy for the selected link.");
     } finally {
       setTimeout(() => {
         copyLinkBtn.textContent = originalLabel;
