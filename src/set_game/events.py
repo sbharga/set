@@ -64,8 +64,9 @@ PUBLIC_GAMES_INTERVAL_SECONDS = 1
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 TURNSTILE_TIMEOUT_SECONDS = 10
 MAX_TURNSTILE_TOKEN_LENGTH = 2048
-HUMAN_CHECK_REQUIRED = "Confirm you're human to take a seat."
-HUMAN_CHECK_FAILED = "We couldn't confirm you're human. Please try again."
+HUMAN_CHECK_REQUIRED = "Confirm you’re human to take a seat."
+HUMAN_CHECK_FAILED = "We couldn’t confirm you’re human. Please try again."
+REMOVED_BY_HOST = "You were removed from this game by its host."
 
 # sid -> (room_code, player_id), so disconnect handlers know who left
 # without the client having to tell us (it can't, once it's gone).
@@ -171,6 +172,24 @@ def _error(message: str, code: str | None = None) -> None:
     if code:
         payload["code"] = code
     emit("action_error", payload)
+
+
+_REJECTION_MESSAGES = {
+    "unknown player": "You are no longer in this game.",
+    "game not in progress": "The match isn’t in progress.",
+    "spectating": "You’re watching this match.",
+    "revealing": "Wait until the cards are available again.",
+    "already locked": "Someone else is choosing cards.",
+    "locked out": "You’re locked out for a moment.",
+    "not your buzz": "Only the player who called SET can choose cards.",
+    "expired": "Your time to choose cards ran out.",
+    "card not on board": "That card is no longer on the board.",
+    "selection pending": "Your set is already being checked.",
+}
+
+
+def _rejection_message(reason: str) -> str:
+    return _REJECTION_MESSAGES.get(reason, "That action isn’t available right now.")
 
 
 def _mutation_allowed() -> bool:
@@ -522,7 +541,7 @@ def on_create_room(data=None):
     # use up its IP quota and outbound siteverify calls stay bounded.
     if not _allow_room_creation(ip):
         return _error(
-            "You've created several games recently. Please try again in a few minutes."
+            "You’ve created several games recently. Please try again in a few minutes."
         )
     if _turnstile_enabled() and not _verify_turnstile(
         _text_field(data, "turnstile_token"), "create_room", ip
@@ -581,19 +600,19 @@ def on_join_room(data=None):
             return _error("This browser is already in another player seat.")
         game = registry.get(room_code)
         if not game:
-            return _error("This private game no longer exists.")
+            return _error("This game no longer exists.")
         with game.lock:
             existing = game.players.get(player_id)
             # A housemate's existing seat is never IP-blocked.
             if game.is_blocked(auth_digest, ip if not existing else None):
-                return _error("You were removed from this game by its host.")
+                return _error(REMOVED_BY_HOST)
             # Covers a seat reaped between the peek above and this lock.
             if not existing and _turnstile_enabled() and not verified:
                 return _error(HUMAN_CHECK_REQUIRED, code="verification_required")
             if existing and not hmac.compare_digest(existing.auth_digest, auth_digest):
                 return _error("This player seat belongs to another browser.")
             if not existing and len(game.players) >= MAX_PLAYERS:
-                return _error("This game already has 8 players.")
+                return _error(f"This game already has {MAX_PLAYERS} players.")
             # A duplicated tab can carry the same private credentials.
             # Retire its older socket (after the locks are released, since
             # Engine.IO's disconnect can block on a slow socket); otherwise
@@ -718,7 +737,7 @@ def on_kick_player(data=None):
     if target_sid:
         socketio.emit(
             "removed_from_room",
-            {"message": "You were removed by the host."},
+            {"message": REMOVED_BY_HOST},
             to=target_sid,
         )
         socketio.server.disconnect(target_sid, namespace="/")
@@ -731,12 +750,12 @@ def _require_room(sid: str) -> tuple[Game, str] | None:
     with _membership_lock:
         entry = _sid_index.get(sid)
     if not entry:
-        _error("You are not in a room.")
+        _error("You are not in a game.")
         return None
     room_code, player_id = entry
     game = registry.get(room_code)
     if not game:
-        _error("This room no longer exists.")
+        _error("This game no longer exists.")
         return None
     return game, player_id
 
@@ -827,9 +846,9 @@ def on_start_game():
             return
         player = game.players.get(player_id)
         if not player or not player.is_host:
-            return _error("Only the host can start the game.")
+            return _error("Only the host can start the match.")
         if game.phase == Phase.PLAYING:
-            return _error("Game already in progress.")
+            return _error("A match is already in progress.")
         if len(game.active_players()) < MIN_PLAYERS_TO_START:
             return _error(f"Need at least {MIN_PLAYERS_TO_START} players to start.")
         game.start()
@@ -853,9 +872,9 @@ def on_play_again():
             return
         player = game.players.get(player_id)
         if not player or not player.is_host:
-            return _error("Only the host can start a new match.")
+            return _error("Only the host can start another match.")
         if game.phase != Phase.FINISHED:
-            return _error("Current match hasn't finished yet.")
+            return _error("The current match hasn’t finished yet.")
         game.reset_to_lobby()
         socketio.emit("room_state", game.snapshot(_now()), to=game.room_code)
 
@@ -879,7 +898,7 @@ def on_buzz():
             return
         reason = game.can_buzz(player_id, now)
         if reason:
-            return _error(f"Can't buzz: {reason}.")
+            return _error(_rejection_message(reason))
         game.invalidate_bot_action()
         buzz = game.start_buzz(player_id, now)
         player_name = game.players[player_id].name
@@ -1032,7 +1051,7 @@ def on_select_card(data=None):
                     replacement_deadline,
                 )
         else:
-            _error(f"Can't select: {result}.")
+            _error(_rejection_message(result))
 
     if preview_task:
         room_code, preview_player_id, expected_cards, replacement_deadline = (
@@ -1147,7 +1166,7 @@ def on_vote_no_set():
             if result == "passed-dealt":
                 _schedule_bot_action(game)
         else:
-            _error(f"Can't vote no-set: {result}.")
+            _error(_rejection_message(result))
 
 
 # --- background maintenance -------------------------------------------------

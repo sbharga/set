@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
     nickError.hidden = true;
     nickInput.removeAttribute("aria-invalid");
     if (!sessionSet(NICK_KEY, name)) {
-      nickError.textContent = "Session storage is unavailable in this browser.";
+      nickError.textContent = "Session storage is unavailable in this browser. Enable it to play.";
       nickError.hidden = false;
       nickInput.setAttribute("aria-invalid", "true");
       return;
@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const lobby = game.phase === "lobby";
       const title = lobby ? "Waiting for players" : "Match in progress";
       const bot = game.bot_difficulty
-        ? ` · ${game.bot_difficulty.charAt(0).toUpperCase()}${game.bot_difficulty.slice(1)} bot`
+        ? ` · SET Bot (${game.bot_difficulty.charAt(0).toUpperCase()}${game.bot_difficulty.slice(1)})`
         : "";
       const meta = `${game.players} of ${game.max_players} players${bot}`;
       const label = lobby ? "Join" : "Watch";

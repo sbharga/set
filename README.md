@@ -4,14 +4,14 @@ A real-time multiplayer implementation of the card game SET, built with Flask an
 
 ## How it plays
 
-The board is shared and there are no turns — everyone searches at once. See a set? Press **SET!** and the board locks to you alone for 10 seconds:
+The board is shared and there are no turns — everyone searches at once. See a set? Press **I found a SET!** and the board locks to you alone for 10 seconds:
 
 - Tap three cards — the third tap submits automatically.
 - Correct → **+1 point**, the cards animate out and are replaced.
 - Wrong, or time runs out → **−1 point** and a 5 second cooldown.
 - Think there's no set on the board? Press **No SET here** to vote. Once every active player has voted, three more cards are dealt, or the match ends if the deck is empty. Voting never changes your score.
 
-The match ends when the deck runs out and no set remains on the board. Most sets wins. Full rules (and the keyboard shortcuts: `space` to buzz, `N` for No Set, `M` to mute) are in the in-app "?" modal.
+The match ends when the deck runs out and no set remains on the board. Most sets wins. Full rules (and the keyboard shortcuts: `space` to buzz, `N` for **No SET here**, `M` to mute) are in the in-app **Rules** dialog.
 
 The host can add a **SET Bot** from the waiting room at easy, medium, or hard difficulty. Harder bots recognize sets more reliably and react faster. The bot occupies one of the room's eight seats, participates in scoring and no-set votes, and stays configured for rematches until the host removes it.
 

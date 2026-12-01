@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
       root.replaceChildren(
         Object.assign(document.createElement("p"), {
           textContent:
-            "Private browsing storage is unavailable. Enable session storage to join this game.",
+            "Session storage is unavailable in this browser. Enable it to play.",
         }),
       );
       return;
@@ -282,14 +282,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const socket = io({ transports: ["websocket", "polling"], tryAllTransports: true });
 
-  function showTerminalConnection(message) {
+  function showTerminalConnection(message, heading = "Unable to join") {
     connectionReady = false;
     views.connecting.replaceChildren();
     const title = document.createElement("h1");
     title.id = "terminal-connection-title";
     title.className = "status-title";
     title.tabIndex = -1;
-    title.textContent = "Unable to join";
+    title.textContent = heading;
     const detail = document.createElement("p");
     detail.textContent = message;
     const backLink = document.createElement("a");
@@ -440,17 +440,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   socket.on("removed_from_room", (data) => {
     removedFromRoom = true;
-    connectionReady = false;
     socket.disconnect();
-    views.connecting.replaceChildren();
-    const message = document.createElement("p");
-    message.textContent = data.message || "You were removed by the host.";
-    const backLink = document.createElement("a");
-    backLink.href = "/";
-    backLink.textContent = "Private game home";
-    views.connecting.append(message, backLink);
-    showView("connecting");
-    announce(data.message || "You were removed by the host.");
+    const message = data.message || "You were removed from this game by its host.";
+    showTerminalConnection(message, "Removed from the game");
+    announce(message);
   });
   socket.on("game_started", (snapshot) => {
     renderSnapshot(snapshot);
@@ -548,7 +541,7 @@ document.addEventListener("DOMContentLoaded", () => {
     pendingClaim = { removed: data.removed, board: data.board, added: data.added };
     showReveal(data.removed, nameFor(data.player_id));
     ensureTicking();
-    announce(`${nameFor(data.player_id)} found a valid set and earned one point.`);
+    announce(`${nameFor(data.player_id)} found a valid set and earned 1 point.`);
     SetAudio.validSet();
   });
 
@@ -559,8 +552,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const mine = data.player_id === myPlayerId;
     announce(
       mine
-        ? `Your set was ${data.reason === "timeout" ? "not completed in time" : "invalid"}. One point lost; locked out for 5 seconds.`
-        : `${nameFor(data.player_id)}'s set was ${data.reason === "timeout" ? "not completed in time" : "invalid"}.`,
+        ? `Your set was ${data.reason === "timeout" ? "not completed in time" : "invalid"}. You lost 1 point and are locked out for 5 seconds.`
+        : `${nameFor(data.player_id)}’s set was ${data.reason === "timeout" ? "not completed in time" : "invalid"}.`,
     );
     SetAudio.invalidSet();
   });
@@ -573,7 +566,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateControlsEnabled();
     if (data.player_id)
       announce(
-        `${nameFor(data.player_id)} ${data.voted ? "voted no set" : "removed their no-set vote"}. ${data.voters.length} of ${data.needed} votes.`,
+        `${nameFor(data.player_id)} ${data.voted ? "voted no set" : "removed their no-set vote"}. ${data.voters.length} of ${data.needed} voted.`,
       );
     if (data.player_id === myPlayerId) SetAudio.click();
   });
@@ -581,7 +574,7 @@ document.addEventListener("DOMContentLoaded", () => {
   socket.on("cooldown_ended", (data) => {
     delete lockoutEndsAtByPlayer[data.player_id];
     updateScoreboardFromPlayers(data.players);
-    if (data.player_id === myPlayerId) announce("Your lockout ended. You can buzz again.");
+    if (data.player_id === myPlayerId) announce("Your lockout is over. You can call SET again.");
   });
 
   socket.on("reveal_ended", (data) => {
@@ -662,8 +655,8 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     const status =
       difficulty === "none"
-        ? "No bot is playing."
-        : `Bot difficulty: ${botDifficultyLabel(difficulty)}.`;
+        ? "SET Bot is off."
+        : `SET Bot difficulty: ${botDifficultyLabel(difficulty)}.`;
     if (botSettingStatusEl.textContent !== status)
       botSettingStatusEl.textContent = status;
   }
@@ -811,7 +804,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     } else {
       startBtn.hidden = true;
-      setTextIfChanged(hint, "Waiting for the host to start the game…");
+      setTextIfChanged(hint, "Waiting for the host to start the match…");
     }
   }
 
@@ -857,8 +850,7 @@ document.addEventListener("DOMContentLoaded", () => {
       lastScores[p.player_id] = p.score;
       const states = [];
       if (p.player_id === myPlayerId) states.push("you");
-      if (p.is_bot)
-        states.push(`${botDifficultyLabel(p.bot_difficulty) || "computer"} bot`);
+      if (p.is_bot && p.bot_difficulty) states.push(`${p.bot_difficulty} difficulty`);
       if (p.spectator) states.push("watching");
       if (buzz?.player_id === p.player_id) states.push("choosing cards");
       if (noSetVoters.has(p.player_id)) states.push("voted no set");
@@ -907,7 +899,7 @@ document.addEventListener("DOMContentLoaded", () => {
       `${p.score} point${Math.abs(p.score) === 1 ? "" : "s"}`;
 
     const winners = snapshot.winner_ids;
-    let title = "It's a tie!";
+    let title = "It’s a tie!";
     if (winners.length === 0) title = "Match over";
     else if (winners.length === 1)
       title =
@@ -1075,7 +1067,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (spectator) {
       label = "Watching this match";
     } else if (revealing) {
-      label = `Next round in ${Math.ceil(revealMsLeft / 1000)}s`;
+      label = `Resuming in ${Math.ceil(revealMsLeft / 1000)}s`;
     } else if (lockedOut) {
       label = `Ready again in ${Math.ceil(lockoutMsLeft / 1000)}s`;
     } else if (
@@ -1640,7 +1632,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ["shape", "Shape"],
       ["color", "Color"],
       ["number", "Number"],
-      ["shading", "Shading"],
+      ["shading", "Fill"],
     ].map(([key, label]) => {
       const values = cards.map((c) => c[key]);
       return { label, allSame: values.every((v) => v === values[0]) };

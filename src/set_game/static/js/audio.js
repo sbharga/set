@@ -145,11 +145,9 @@ const SetAudio = (() => {
 document.addEventListener("DOMContentLoaded", () => {
   const btn = document.getElementById("mute-toggle");
   if (!btn) return;
-  const label = document.getElementById("sound-label");
   const sync = () => {
     const muted = SetAudio.isMuted();
     btn.setAttribute("aria-pressed", muted ? "true" : "false");
-    if (label) label.textContent = muted ? "Sound off" : "Sound on";
   };
   sync();
   btn.addEventListener("click", () => {

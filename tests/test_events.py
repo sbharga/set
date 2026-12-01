@@ -131,6 +131,34 @@ def test_host_can_kick_but_kicked_identity_cannot_rejoin(app):
         registry.remove(game.room_code)
 
 
+def test_rejected_actions_explain_reason_in_plain_words(app):
+    game = registry.create_room()
+    client = socketio.test_client(app)
+
+    try:
+        join(client, game.room_code)
+        client.get_received()
+
+        client.emit("buzz")
+        errors = [
+            event for event in client.get_received() if event["name"] == "action_error"
+        ]
+        assert errors[0]["args"][0]["message"] == "The match isn’t in progress."
+
+        client.emit("select_card", {"card": 0})
+        errors = [
+            event for event in client.get_received() if event["name"] == "action_error"
+        ]
+        assert (
+            errors[0]["args"][0]["message"]
+            == "Only the player who called SET can choose cards."
+        )
+    finally:
+        if client.is_connected():
+            client.disconnect()
+        registry.remove(game.room_code)
+
+
 def test_malformed_card_payload_returns_error_instead_of_crashing_handler(app):
     game = registry.create_room()
     client = socketio.test_client(app)
@@ -580,7 +608,7 @@ def test_room_creation_is_rate_limited_per_ip(app, monkeypatch):
 
         client.emit("create_room", {"name": "Alice"})
         assert _errors(client)[0]["message"] == (
-            "You've created several games recently. Please try again in a few minutes."
+            "You’ve created several games recently. Please try again in a few minutes."
         )
     finally:
         _disconnect_all(client)

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% set seo_title = "Join a Private SET Game" %}
-{% set seo_description = "Join your friends in a private multiplayer game of SET." %}
+{% set seo_title = "Join a SET Game" %}
+{% set seo_description = "Join your friends in a multiplayer game of SET." %}
 {% set seo_robots = "noindex, nofollow, noarchive" %}
 {% set seo_canonical = false %}
 {% block body_class %}room-page{% endblock %}
@@ -56,7 +56,7 @@
               aria-label="Invite link"
             />
             <span class="mt-2 block text-sm text-ink-soft"
-              >The link is selected. Choose Copy, or press Ctrl+C / ⌘C.</span
+              >The link is selected. Press Ctrl+C / ⌘C, or use your browser’s Copy command.</span
             >
           </div>
         </div>
@@ -69,7 +69,7 @@
 
         <div class="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-4">
           <label class="text-sm font-semibold" for="bot-difficulty-select">
-            Computer player
+            SET Bot
           </label>
           <select
             id="bot-difficulty-select"
@@ -77,7 +77,7 @@
             aria-describedby="bot-setting-status"
             disabled
           >
-            <option value="none">No bot</option>
+            <option value="none">Off</option>
             <option value="easy">Easy</option>
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
@@ -88,7 +88,7 @@
             role="status"
             aria-live="polite"
             aria-atomic="true"
-          >No bot is playing.</span>
+          >SET Bot is off.</span>
         </div>
 
         <p id="spectator-note" class="mt-4 rounded-r-sm border-l-3 border-accent bg-accent-soft px-4 py-3 text-left text-sm text-ink-soft" hidden>
@@ -112,7 +112,7 @@
       <div class="stage">
         <div id="stage-caption" class="stage-caption">
           <div id="buzz-caption" class="buzz-caption" hidden>
-            <span class="buzz-caption-text">
+            <span>
               <strong id="buzz-caption-name"></strong> <span id="buzz-caption-verb">is</span> choosing cards ·
               <span id="buzz-caption-seconds"></span>s
             </span>
@@ -178,12 +178,12 @@
         >
           Play another match
         </button>
-        <a class="btn btn-secondary return-lobby-btn" href="/"
+        <a class="btn btn-secondary return-lobby-btn" href="{{ url_for('index') }}"
           >Back to game home</a
         >
       </div>
       <p id="play-again-hint" class="muted" hidden>
-        The host can start another match whenever everyone is ready.
+        The host can start another match.
       </p>
     </section>
 

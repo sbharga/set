@@ -78,7 +78,7 @@
   <body class="{% block body_class %}{% endblock %}"{% if turnstile_site_key %} data-turnstile-site-key="{{ turnstile_site_key }}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="SET game home">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="SET game home">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>SET</span>
       </a>
@@ -199,7 +199,7 @@
             <line x1="16" y1="9" x2="21" y2="14" />
             <line x1="21" y1="9" x2="16" y2="14" />
           </svg>
-          <span id="sound-label">Sound on</span>
+          <span>Mute</span>
         </button>
         <button
           id="how-to-play-btn"
@@ -207,7 +207,7 @@
           type="button"
           aria-haspopup="dialog"
           aria-controls="how-to-play-modal"
-          aria-label="Learn how to play"
+          aria-label="Rules: how to play SET"
         >
           <span class="help-icon" aria-hidden="true">?</span><span>Rules</span>
         </button>
