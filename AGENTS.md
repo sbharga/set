@@ -89,13 +89,13 @@ Env vars (all read in `app.py`): `SET_HOST`, `SET_PORT`, `SET_ENV`, `SECRET_KEY`
 - `src/set_game/game.py` — constants (lines ~38–44), `_resolve_valid_set`, `_resolve_no_set_vote`, `_penalize`, `_finish`, `snapshot()`.
 - `src/set_game/events.py` — handlers, `_watch_*` timers, bot scheduling, `_reap_room`, rate limiting, `_sid_index` seat model.
 - `src/set_game/deck.py`, `bot.py` (`PROFILES`: easy 10–15s/0.50, medium 6–10s/0.70, hard 3.5–6s/0.85 delay/accuracy), `rooms.py`.
-- `pyproject.toml`, `uv.lock`, `.python-version` (3.12), `.mcp.json` (Playwright MCP via `npx @playwright/mcp@latest`, for browser UI checks), `README.md`, `CLAUDE.md`.
+- `pyproject.toml`, `uv.lock`, `.python-version` (3.12), `.mcp.json` (agent-browser MCP via `npx -y agent-browser@0.45.1 mcp`, for browser UI checks), `README.md`, `CLAUDE.md`.
 
 ## Runtime/Tooling Preferences
 
 - Python ≥3.12 managed with **uv** (never pip/venv by hand); commit `uv.lock`.
 - Dependencies: flask, flask-compress, flask-socketio, simple-websocket (WebSocket in threading mode), gunicorn (prod). Dev: pytest, ruff, mypy, types-flask-socketio.
-- No Node/JS toolchain, bundler, or JS linter; JS is edited in place. CSS source is `src/set_game/styles/app.css`; `static/css/style.css` is generated — never edit it; rebuild after changing templates, JS class strings, or app.css. Node is needed only for the Playwright MCP.
+- No Node/JS toolchain, bundler, or JS linter; JS is edited in place. CSS source is `src/set_game/styles/app.css`; `static/css/style.css` is generated — never edit it; rebuild after changing templates, JS class strings, or app.css. Node is needed only for the agent-browser MCP.
 - Don't add eventlet/gevent or multi-worker/multi-instance deployment without moving state out of process (e.g. Redis).
 
 ## Testing & QA
