@@ -1,9 +1,11 @@
 {
   "mcpServers": {
-    "playwright": {
+    "agent-browser": {
       "command": "npx",
       "args": [
-        "@playwright/mcp@latest"
+        "-y",
+        "agent-browser@0.45.1",
+        "mcp"
       ]
     }
   }
